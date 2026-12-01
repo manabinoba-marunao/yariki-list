@@ -3647,21 +3647,16 @@ async function loadBossData() {
     const bossRes = await api('getBoss', {});
     if (bossRes.ok && bossRes.boss) {
       BOSS_DATA = bossRes.boss;
+      try { localStorage.setItem('lastBoss', JSON.stringify(bossRes.boss)); } catch(e) {}
       // 現在HPが空欄なら最大HPとして扱う
       if (BOSS_DATA.currentHp === '' || BOSS_DATA.currentHp === null || BOSS_DATA.currentHp === undefined) BOSS_DATA.currentHp = BOSS_DATA.hp;
       previousDefeat = bossRes.previousDefeat || null;
       recentBossDefeats = Array.isArray(bossRes.recentBossDefeats) ? bossRes.recentBossDefeats : [];
     } else {
-      const now = new Date();
-      const lastDay = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
-      BOSS_DATA = {
-        name: `${now.getMonth()+1}月の大魔王`,
-        hp: 10000,
-        currentHp: 10000,
-        period: `${now.getFullYear()}/${now.getMonth()+1}/1〜${lastDay}`,
-      };
+      // 読みこみに失敗したときは、勝手に「〇月の大魔王」を作らず、前に読めた敵をそのまま出す
+      try { const c = JSON.parse(localStorage.getItem('lastBoss') || 'null'); if (c) BOSS_DATA = c; } catch(e) {}
     }
-  } catch(e) {}
+  } catch(e) { if (!BOSS_DATA) { try { const c = JSON.parse(localStorage.getItem('lastBoss') || 'null'); if (c) BOSS_DATA = c; } catch(e2) {} } }
 
   await loadStatuses();
 
