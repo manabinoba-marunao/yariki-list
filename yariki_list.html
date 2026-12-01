@@ -4076,6 +4076,13 @@ function renderBossView() {
 .mqs-zan{position:absolute;left:7%;top:12%;z-index:6;font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-weight:900;font-size:min(13vw,64px);color:#fff;writing-mode:vertical-rl;letter-spacing:.05em;text-shadow:0 0 12px #b06bff,0 0 30px #6a2bff,0 4px 0 #2a0a4a;opacity:0;pointer-events:none}
 .mqs-zan.go{animation:mqsZan 1.5s ease-out forwards}
 @keyframes mqsZan{0%{opacity:0;transform:scale(2.4)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.05)}}
+.mqs-bigowl{position:absolute;left:-4%;bottom:8%;width:58%;max-width:300px;z-index:4;opacity:0;pointer-events:none;transform-origin:50% 90%;filter:drop-shadow(0 0 18px rgba(255,215,0,.65)) drop-shadow(0 0 40px rgba(164,107,255,.6))}
+.mqs-bigowl img{width:100%;display:block}
+.mqs-bigowl.go{animation:mqsBigOwl 2.6s ease-out forwards}
+@keyframes mqsBigOwl{0%{opacity:0;transform:translateY(30px) scale(.5)}18%{opacity:.95;transform:translateY(0) scale(1.08)}26%{transform:scale(1)}40%{transform:scale(1.04) rotate(-2deg)}52%{transform:scale(1) rotate(2deg)}64%{transform:scale(1.06) rotate(0)}85%{opacity:.95}100%{opacity:0;transform:scale(1.15)}}
+.mqs-ougi{position:absolute;left:50%;top:9%;z-index:7;transform:translateX(-50%);font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-weight:900;font-size:min(9vw,40px);letter-spacing:.4em;color:#ffe680;text-shadow:0 0 10px #ffd700,0 0 26px #b06bff,0 3px 0 #3a1a00;opacity:0;pointer-events:none;white-space:nowrap}
+.mqs-ougi.go{animation:mqsOugi 1.6s ease-out forwards}
+@keyframes mqsOugi{0%{opacity:0;letter-spacing:1.2em}15%{opacity:1;letter-spacing:.4em}80%{opacity:1}100%{opacity:0}}
 .mqs-owleye{position:absolute;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,#fff 0 25%,#ffd84a 45%,rgba(255,200,40,0) 72%);z-index:6;opacity:0;pointer-events:none}
 .mqs-owleye.go{animation:mqsEye .7s ease-out forwards}
 @keyframes mqsEye{0%{opacity:0;transform:scale(.2)}35%{opacity:1;transform:scale(1.6)}100%{opacity:0;transform:scale(.8)}}
@@ -4399,6 +4406,64 @@ function mqsOwlGiri(o, B, H){
   mqsAt(T + 380, () => { if(hero) hero.animate([{opacity:0, transform:'scale(.9)', filter:'blur(4px)'}, {opacity:1, transform:'scale(1)', filter:'blur(0)'}], {duration:300, fill:'forwards'}); });
 }
 
+/* ---- スペシャルアタック:なりきりフクロウくん+フクロウくんの鉛筆 「奥義 不苦労百裂斬り」 ----
+   月夜になり目が光る → 背中に巨大フクロウくんが現れて羽ばたく → 羽の竜巻がボスを包む → 百裂斬り → 「奥義」→ 三日月と金のX字でとどめ(ダメージはふつうと同じ) */
+function mqsOwlSpecial(o, B, H){
+  const d = MQS.dpr, bx = B.x, by = B.y, bw = B.w, T = 2600; o._hitAt = T;
+  const st = document.getElementById('mq-strike'), stage = document.getElementById('mqs-stage'), hero = document.getElementById('mqs-hero');
+  const rel = el => { const r = el.getBoundingClientRect(), s = st.getBoundingClientRect(); return { x:r.left - s.left, y:r.top - s.top, w:r.width, h:r.height }; };
+  // 月夜(暗くして、大きな満月)
+  mqsFx(60, T + 700, (ctx, t) => { const a = t < .1 ? t/.1 : t > .85 ? (1-t)/.15 : 1;
+    ctx.globalAlpha = a*.72; ctx.fillStyle = '#070320'; ctx.fillRect(0, 0, MQS.W, MQS.H);
+    const mx = MQS.W*.8, my = MQS.H*.16, mr = Math.min(MQS.W, MQS.H)*.11;
+    const g = ctx.createRadialGradient(mx, my, mr*.6, mx, my, mr*2.6); g.addColorStop(0, 'rgba(255,240,180,.55)'); g.addColorStop(1, 'rgba(255,240,180,0)');
+    ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, my, mr*2.6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff6cf'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1; });
+  // 目が光る
+  mqsAt(320, () => { if(!st || !hero) return; const f = hero.querySelector('.mqs-face'); if(!f) return; const r = rel(f);
+    [-.22, .22].forEach(k => { const e = document.createElement('div'); e.className = 'mqs-owleye'; e.style.left = (r.x + r.w*(.5+k) - 7) + 'px'; e.style.top = (r.y + r.h*.42 - 7) + 'px'; st.appendChild(e); requestAnimationFrame(() => e.classList.add('go')); }); });
+  // 背中に巨大フクロウくん
+  mqsAt(560, () => { if(!st || !stage) return; const w = document.createElement('div'); w.className = 'mqs-bigowl'; w.innerHTML = '<img src="summon/owl.png" alt="">';
+    const sr = rel(stage); w.style.left = (sr.x + sr.w*.03) + 'px'; w.style.bottom = (st.getBoundingClientRect().height - sr.y - sr.h + sr.h*.08) + 'px'; w.style.width = Math.min(300, sr.w*.58) + 'px';
+    st.appendChild(w); requestAnimationFrame(() => w.classList.add('go'));
+    mqsBurst(H.x, H.y, 24, { color:'#ffd76a', type:'glow', min:2, max:6, lmin:24, lmax:40, smin:6, smax:14 }); });
+  // 羽ばたき:羽が舞い上がる
+  [900, 1150, 1400].forEach(t => mqsAt(t, () => { mqsShake(5); mqsBurst(H.x, H.y - 40*d, 14, { color:'#e8d2a8', type:'leaf', min:3, max:8, g:-.02, lmin:50, lmax:80, smin:5, smax:10, p:{vr:.2, drag:.97} }); }));
+  // 羽の竜巻がボスを包む
+  for(let i = 0; i < 46; i++) mqsAt(1000 + i*22, () => { const a = i*.55, r = bw*mqsRand(.7, 1.1);
+    mqsPart({ x:bx + Math.cos(a)*r, y:by + Math.sin(a)*r*.6 + bw*.4, vx:-Math.sin(a)*5*d, vy:-2.2*d, drag:.985, max:60, size:mqsRand(5,9)*d, color:i%3 ? '#e8d2a8' : '#c9a0ff', type:'leaf', vr:.25 }); });
+  // 消える
+  mqsAt(1080, () => { if(hero) hero.animate([{opacity:1, transform:'scale(1)'}, {opacity:0, transform:'scale(1.2)', filter:'blur(6px)'}], {duration:220, fill:'forwards'}); });
+  // 百裂斬り(紫と金が交互)
+  for(let i = 0; i < 9; i++) mqsAt(1250 + i*95, () => { const a = mqsRand(0, Math.PI), r = bw*.85, c = Math.cos(a), sn = Math.sin(a), gold = i % 2;
+    mqsSlash({ x0:bx - c*r, y0:by - sn*r, x1:bx + c*r, y1:by + sn*r, bend:(i%2?-28:28)*d, width:(14 + i*1.5)*d, color:gold ? '#fff1b0' : '#eadcff', glow:gold ? '#ffcc33' : '#a46bff', dur:70, fade:230 });
+    mqsAt(70, () => { mqsShake(7); mqsBurst(bx + mqsRand(-.25,.25)*bw, by + mqsRand(-.25,.25)*bw, 10, { color:gold ? '#ffe680' : '#d6b8ff', min:4, max:12, lmin:10, lmax:20 }); }); });
+  // 「奥義」と技の名前
+  mqsAt(1500, () => { if(!st) return; const z = document.createElement('div'); z.className = 'mqs-ougi'; z.textContent = '奥義'; st.appendChild(z); requestAnimationFrame(() => z.classList.add('go')); });
+  mqsAt(1700, () => { if(!st || !stage) return; const z = document.createElement('div'); z.className = 'mqs-zan'; z.textContent = '不苦労百裂斬り';
+    z.style.fontSize = 'min(9.5vw,48px)'; z.style.textShadow = '0 0 12px #ffd700,0 0 30px #6a2bff,0 4px 0 #2a0a4a';
+    const sr = rel(stage); z.style.left = (sr.x + sr.w*.05) + 'px'; st.appendChild(z); requestAnimationFrame(() => z.classList.add('go')); });
+  // ため:光がボスに集まる
+  for(let i = 0; i < 24; i++) mqsAt(2150 + i*12, () => { const a = Math.random()*Math.PI*2, r = mqsRand(90,160)*d;
+    mqsPart({ x:bx + Math.cos(a)*r, y:by + Math.sin(a)*r, vx:-Math.cos(a)*r/16, vy:-Math.sin(a)*r/16, drag:1, max:16, size:mqsRand(5,9)*d, color:'#ffd76a', type:'glow' }); });
+  // とどめ:三日月の一閃+金のX字
+  mqsAt(T - 260, () => { mqsSlash({ x0:bx - bw*1.2, y0:by + bw*.2, x1:bx + bw*1.2, y1:by + bw*.2, bend:-90*d, width:34*d, color:'#fff6cf', glow:'#ffe27a', dur:130, fade:560 }); });
+  mqsAt(T - 120, () => { const r = bw*1.05; mqsSlash({ x0:bx-r, y0:by-r, x1:bx+r, y1:by+r, bend:0, width:32*d, color:'#ffe680', glow:'#ffd700', dur:100, fade:460 }); });
+  mqsAt(T, () => { const r = bw*1.05;
+    mqsSlash({ x0:bx+r, y0:by-r, x1:bx-r, y1:by+r, bend:0, width:32*d, color:'#ffe680', glow:'#ffd700', dur:100, fade:460 });
+    mqsFlash(.9, 300); mqsSpeedLines(bx, by, 0, 420); mqsShake(26); mqsHitBoss(o);
+    mqsRays(bx, by, 'rgba(255,214,90,.85)', 0, 1200);
+    mqsRing(bx, by, bw*1.45, '#c89bff', 0, 620, 14); mqsRing(bx, by, bw*.9, '#ffd700', 80, 520, 10);
+    mqsFlare(bx, by, 320, '#ffd700', 0, 520);
+    mqsBurst(bx, by, 70, { color:'#ffffff', min:6, max:20, lmin:14, lmax:32 });
+    mqsBurst(bx, by, 30, { color:'#a46bff', type:'glow', min:2, max:8, lmin:20, lmax:38, smin:10, smax:24 });
+    mqsBurst(bx, by, 36, { color:'#e8d2a8', type:'leaf', min:3, max:10, g:.07, lmin:45, lmax:80, smin:5, smax:10, p:{vr:.2, drag:.96} });
+    const w = document.getElementById('mqs-word'); if(w){ w.textContent = 'ズバババッ!!'; w.className = 'mqs-word'; w.style.setProperty('--w1', '#fff3c0'); w.style.setProperty('--w2', '#7a3dff'); void w.offsetWidth; w.classList.add('go'); }
+  });
+  // もどってくる
+  mqsAt(T + 420, () => { if(hero) hero.animate([{opacity:0, transform:'scale(.9)', filter:'blur(4px)'}, {opacity:1, transform:'scale(1)', filter:'blur(0)'}], {duration:320, fill:'forwards'}); });
+}
+
 /* ---- 武器・属性ごとの演出 ---- */
 function mqsPlay(o, B, H){
   const d = MQS.dpr, bx = B.x, by = B.y, bw = B.w;
@@ -4419,6 +4484,7 @@ function mqsPlay(o, B, H){
     return;
   }
 
+  if(o.kind === 'slash' && o.owlsp){ mqsOwlSpecial(o, B, H); return; }
   if(o.kind === 'slash' && o.owl){ mqsOwlGiri(o, B, H); return; }
   if(o.kind === 'slash'){
     const tier = o.tier || 'w3', S = MQS_TIERS[tier];
@@ -4558,7 +4624,7 @@ function mqStrikeClose(){
   if (wasOn && showToast.q && showToast.q.length) { const q = showToast.q.splice(0); let at = 300; q.forEach(([m, ms]) => { setTimeout(() => showToast(m, ms), at); at += (ms || 2800) + 300; }); }
   clearTimeout(mqsTimer); MQS.timers.forEach(clearTimeout); MQS.timers = [];
   cancelAnimationFrame(MQS.raf); MQS.raf = 0; MQS.fx = []; MQS.parts = []; MQS.shake = 0;
-  if(el) el.querySelectorAll('.mqs-zan,.mqs-owleye').forEach(x => x.remove());
+  if(el) el.querySelectorAll('.mqs-zan,.mqs-owleye,.mqs-bigowl,.mqs-ougi').forEach(x => x.remove());
 }
 
 function mqStrike(o){
@@ -4578,15 +4644,18 @@ function mqStrike(o){
   const hid = o.heroId != null ? String(o.heroId)
     : (cs && (o.hero === (cs.nickname || cs.name) || o.hero === cs.name || o.hero === 'テスト')) ? String(cs.id)
     : (typeof studentByNick === 'function' && studentByNick(String(o.hero || '').replace(/\((マル単|紙)\)$/, '')) || {}).id;
-  const hat = hid != null && typeof wornHat === 'function' ? wornHat(hid) : null;
+  let hat = hid != null && typeof wornHat === 'function' ? wornHat(hid) : null;
+  o.owl = o.owl || (!magic && typeof OWL_PENCIL !== 'undefined' && o.weaponName === OWL_PENCIL.name);
+  // なりきりフクロウくん+フクロウくんの鉛筆 = スペシャルアタック(演出だけ。ダメージは同じ)
+  o.owlsp = !magic && o.owl && (o.owlsp || (hat && hat.id === 'owlsuit'));
+  if (o.owlsp && !(hat && hat.id === 'owlsuit') && typeof HATS !== 'undefined') hat = HATS.find(h => h.id === 'owlsuit') || hat;
   const medal = hid != null && typeof equippedBadges === 'function' ? equippedBadges(hid)[0] : null;
   const gear = (hat ? `<span class="mqs-hat r${hat.rank}">${hatSVG(hat)}</span>` : '') + (medal && typeof medalSVG === 'function' ? `<span class="mqs-medal">${medalSVG(medal, 27)}</span>` : '');
-  o.owl = o.owl || (!magic && typeof OWL_PENCIL !== 'undefined' && o.weaponName === OWL_PENCIL.name);
   const wpn = magic ? `<span class="mqs-wpn fist">${E ? E.icon : '🔮'}</span>`
     : (o.weaponHtml && o.weaponHtml.indexOf('<svg') === 0 ? `<span class="mqs-wpn">${o.weaponHtml}</span>` : `<span class="mqs-wpn fist">${o.weaponHtml || '👊'}</span>`);
   const digits = Array.from((Number(o.dmg)||0).toLocaleString()).map((c,i) => `<span style="animation-delay:${i*45}ms">${c}</span>`).join('');
-  const label = magic ? (E ? `${E.icon} MARUNA ATTACK${o.mlv ? ' ・ マルナLv' + o.mlv : ''}` : '🔮 MARUNA ATTACK') : punch ? '👊 PUNCH' : o.owl ? '🦉 FUKUROU-GIRI' : '⚔ ATTACK';
-  const msg = magic ? `${mqsEsc(o.spell || 'マル単のマルナ')}！` : punch ? 'こぶしでパンチ！' : o.owl ? 'フクロウくんの鉛筆で 不苦労斬り！' : `${mqsEsc(o.weaponName || '')}で攻撃！`;
+  const label = magic ? (E ? `${E.icon} MARUNA ATTACK${o.mlv ? ' ・ マルナLv' + o.mlv : ''}` : '🔮 MARUNA ATTACK') : punch ? '👊 PUNCH' : o.owlsp ? '🦉✨ OWL SPECIAL' : o.owl ? '🦉 FUKUROU-GIRI' : '⚔ ATTACK';
+  const msg = magic ? `${mqsEsc(o.spell || 'マル単のマルナ')}！` : punch ? 'こぶしでパンチ！' : o.owlsp ? 'なりきりフクロウくん×フクロウくんの鉛筆 奥義 不苦労百裂斬り！' : o.owl ? 'フクロウくんの鉛筆で 不苦労斬り！' : `${mqsEsc(o.weaponName || '')}で攻撃！`;
   st.innerHTML = `
     <div class="mqs-title">${label}</div>
     <div class="mqs-boss" id="mqs-boss"><div class="bart whole">${art}</div><div class="bart half a">${art}</div><div class="bart half b">${art}</div></div>
@@ -4611,7 +4680,7 @@ function mqStrike(o){
   MQS.raf = requestAnimationFrame(mqsLoop);
   mqsPlay(o, B, H);
   if(!magic && o.tier !== 'w3' && !o.owl){ const h = document.getElementById('mqs-hero'); mqsAt(Math.max(300, (o._hitAt||820) - 385), () => h && h.classList.add('dash')); }
-  const T = o._hitAt || 900, endAt = T + (o.tier === 'w5' && !magic ? 1700 : o.owl ? 1500 : 1150);
+  const T = o._hitAt || 900, endAt = T + (o.tier === 'w5' && !magic ? 1700 : o.owlsp ? 1700 : o.owl ? 1500 : 1150);
   mqsAt(endAt, () => { const m = document.getElementById('mqs-msg'); if(m) m.classList.add('go'); });
   mqsTimer = setTimeout(mqStrikeClose, endAt + 3600);
 }
@@ -6649,6 +6718,7 @@ function openDemoPanel(){
   box.appendChild(title);
   WEAPONS.slice().reverse().forEach(w => box.appendChild(btn(w.cls === 'w1' ? '👊 素手' : w.name, () => mqStrike({ kind: w.cls === 'w1' ? 'punch' : 'slash', dmg: 1234, crit: false, hero: (currentStudent ? (currentStudent.nickname || currentStudent.name) : 'テスト'), weaponHtml: weaponIcon(w, {held:true}), weaponName: w.name, tier: w.cls, boss: boss() }))));
   box.appendChild(btn('✏️ フクロウくんの鉛筆', () => mqStrike({ kind:'slash', dmg: 1234, crit:false, hero:(currentStudent ? (currentStudent.nickname || currentStudent.name) : 'テスト'), weaponHtml: weaponIcon(OWL_PENCIL, {held:true}), weaponName: OWL_PENCIL.name, tier: OWL_PENCIL.cls, boss: boss() })));
+  box.appendChild(btn('🦉✨ スペシャルアタック', () => mqStrike({ kind:'slash', dmg: 1234, crit:false, hero:(currentStudent ? (currentStudent.nickname || currentStudent.name) : 'テスト'), weaponHtml: weaponIcon(OWL_PENCIL, {held:true}), weaponName: OWL_PENCIL.name, owl:true, owlsp:true, boss: boss() })));
   box.appendChild(btn('⚡ 会心', () => { const w = WEAPONS[0]; mqStrike({ kind:'slash', dmg: 5678, crit: true, hero: (currentStudent ? (currentStudent.nickname || currentStudent.name) : 'テスト'), weaponHtml: weaponIcon(w, {held:true}), weaponName: w.name, tier: w.cls, boss: boss() }); }));
   let demoLv = 1; const lvBtn = btn('マルナLv1', () => { demoLv = demoLv === 1 ? 5 : demoLv === 5 ? 10 : 1; lvBtn.textContent = 'マルナLv' + demoLv; });
   [['英語・木','wind'],['数学・金','thunder'],['国語・水','water'],['理科・火','fire'],['社会・土','earth']].forEach(([n,el]) =>
