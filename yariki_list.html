@@ -3097,8 +3097,8 @@ const WEAPON_SVG = {
 };
 /* フクロウくんの鉛筆の自作の絵:gift/owlpencil.png(250×800・背景透明、上が先・上から86%のところを手でにぎる)を置くと、描いた絵のかわりに使う */
 (function(){ if (typeof Image === 'undefined') return; const im = new Image();
-  im.onload = () => {   // 手は鉛筆のまんなかの高さで、左わきから支える(攻撃のときの横向きはCSSの .owlpimg)
-    WEAPON_SVG.owl = '<svg viewBox="0 0 20 64" overflow="visible" style="overflow:visible" xmlns="http://www.w3.org/2000/svg"><image href="gift/owlpencil.png" x="0" y="0" width="20" height="64"/><g transform="translate(-7.2 -21)">%F</g></svg>';
+  im.onload = () => {   // 手は鉛筆のまんなかの高さで、右わきから支える(攻撃のときの横向きはCSSの .owlpimg)
+    WEAPON_SVG.owl = '<svg viewBox="0 0 20 64" overflow="visible" style="overflow:visible" xmlns="http://www.w3.org/2000/svg"><image href="gift/owlpencil.png" x="0" y="0" width="20" height="64"/><g transform="translate(7.2 -21)">%F</g></svg>';
     document.documentElement.classList.add('owlpimg'); try { renderParty(); } catch(e) {} };
   im.src = 'gift/owlpencil.png'; })();
 /* ==== ガチャ大会の景品(アプリ):先生画面でわたすと、生徒の学習データの mq.gifts に入る。マル単もこれを読む ====
