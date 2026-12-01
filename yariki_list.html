@@ -3094,10 +3094,11 @@ const WEAPON_SVG = {
   w4: `<svg viewBox="0 0 20 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="wg4" x1="0" x2="1"><stop offset="0" stop-color="#8d9bb0"/><stop offset=".45" stop-color="#f3f6fa"/><stop offset="1" stop-color="#7d8aa0"/></linearGradient></defs><polygon points="10,.8 7.4,9.4 12.6,9.4" fill="url(#wg4)" stroke="#6d7a90" stroke-width=".4"/><circle cx="10" cy="1.4" r="1" fill="#1a1a2a"/><rect x="6.9" y="9.4" width="6.2" height="6.6" rx=".8" fill="#2f6be0"/><path d="M7,11 H13 M7,12.6 H13 M7,14.2 H13" stroke="#7fb0ff" stroke-width=".55"/><rect x="6.4" y="16" width="7.2" height="27.6" rx=".6" fill="#dcebff" fill-opacity=".55" stroke="#a9c4e8" stroke-width=".5"/><rect x="9.1" y="10" width="1.8" height="33" fill="#1f4dff"/><rect x="9.15" y="10" width=".5" height="33" fill="#8fb4ff"/><rect x="7.2" y="17" width=".8" height="25" fill="#fff" opacity=".8"/><path d="M13.3,17.6 H14.8 Q15.5,17.6 15.5,18.4 V34.6 Q15.5,36 14.4,36 Q13.8,36 13.8,35.2 V18.6" fill="#c9d3e0" stroke="#6d7a90" stroke-width=".4"/><rect x="6.4" y="43.4" width="7.2" height="2" rx=".5" fill="#2f6be0"/><rect x="1.5" y="45.3" width="17" height="3.6" rx="1.8" fill="#b9c5d4"/><circle cx="10" cy="47.1" r="2.1" fill="#3d7bff" stroke="#fff" stroke-width=".5"/><rect x="8.5" y="48.9" width="3" height="11.4" fill="#2f3b52"/><circle cx="10" cy="61.2" r="2" fill="#b9c5d4"/>%F</svg>`,  w5: `<svg viewBox="0 0 20 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="wg5" x1="0" x2="1"><stop offset="0" stop-color="#b8860b"/><stop offset=".5" stop-color="#fff2a8"/><stop offset="1" stop-color="#c9971a"/></linearGradient></defs><path d="M10,0 L14,10 L14,14 L6,14 L6,10 Z" fill="url(#wg5)"/><line x1="10" y1="2.5" x2="10" y2="10.5" stroke="#6b4c00" stroke-width=".8"/><circle cx="10" cy="11" r=".9" fill="#6b4c00"/><rect x="6" y="14" width="8" height="4" fill="#222"/><rect x="5.5" y="18" width="9" height="1.6" fill="#e8c25a"/><rect x="6" y="19.6" width="8" height="25" rx="1" fill="#1b1838"/><rect x="5.5" y="39" width="9" height="2" fill="#e8c25a"/><path d="M0.5,46.5 Q5,42 10,46 Q15,42 19.5,46.5 L19.5,49.5 Q10,47.5 0.5,49.5 Z" fill="url(#wg5)"/><circle cx="10" cy="48" r="1.9" fill="#ff3b6b" stroke="#fff" stroke-width=".5"/><rect x="8.5" y="49.5" width="3" height="11" fill="#1b1838"/><circle cx="10" cy="61.3" r="2.1" fill="url(#wg5)"/>%F</svg>`,
 };
 /* ==== ガチャ大会の景品(アプリ):先生画面でわたすと、生徒の学習データの mq.gifts に入る。マル単もこれを読む ====
-   owlpencil=フクロウくんの鉛筆(武器の見た目)/traveler=世界の旅人の帽子+称号/mt_owl・mt_world=マル単のきせかえ */
+   owlpencil=フクロウくんの鉛筆(武器の見た目)/traveler=世界の旅人の帽子+称号/owlsuit=なりきりフクロウくん(かぶりもの+称号)/mt_owl・mt_world=マル単のきせかえ */
 const GIFTS = [
   { id:'owlpencil', app:'やりきリスト', name:'フクロウくんの鉛筆', desc:'武器の見た目がフクロウくんの鉛筆になる' },
   { id:'traveler',  app:'やりきリスト', name:'世界の旅人の帽子',   desc:'かぶりもの+称号「世界の旅人」' },
+  { id:'owlsuit',   app:'やりきリスト', name:'なりきりフクロウくん', desc:'フクロウくんのかぶりもの+称号「フクロウくん」' },
   { id:'mt_owl',    app:'マル単',       name:'きせかえ フクロウくん', desc:'マル単の特別きせかえ' },
   { id:'mt_world',  app:'マル単',       name:'きせかえ 塾長と世界旅行', desc:'マル単の特別きせかえ' },
 ];
@@ -7152,9 +7153,10 @@ const HATS = [
   { id:'goggles', name:'実験ゴーグル',       cond:'理科の単元を1つぜんぶマル',      rank:1, re:/^理科\// },
   { id:'wizard',  name:'魔法使いの帽子',     cond:'マル単でマルを50個あつめる',     rank:3, maru:50 },
   { id:'traveler', name:'世界の旅人の帽子',   cond:'ガチャ大会の景品(当たった人だけ)', rank:3, gift:'traveler', title:'世界の旅人' },
+  { id:'owlsuit',  name:'なりきりフクロウくん', cond:'ガチャ大会の景品(当たった人だけ)', rank:3, gift:'owlsuit', title:'フクロウくん', ti:'🦉' },
 ];
 /* 称号:称号つきのかぶりものをかぶっている間だけ出る */
-function titleTag(id){ const h = typeof wornHat === 'function' ? wornHat(id) : null; return h && h.title ? ` <span style="color:#ffd700;font-weight:700">🌏${esc(h.title)}</span>` : ''; }
+function titleTag(id){ const h = typeof wornHat === 'function' ? wornHat(id) : null; return h && h.title ? ` <span style="color:#ffd700;font-weight:700">${h.ti || '🌏'}${esc(h.title)}</span>` : ''; }
 async function toggleOwlPencil(){
   if (!currentStudent) return;
   const id = String(currentStudent.id), m = mqOf(id); if (!m) return;
@@ -7168,6 +7170,7 @@ let HAT_N = 0;
 /* 頭の上半分にぴったり沿う形(帽子の本体) */
 const HAT_DOME = (y1, dip) => `M27.4,${y1} A23,23 0 0 1 72.6,${y1} Q50,${y1 - dip} 27.4,${y1}Z`;
 function hatArt(id){
+  if (id === 'owlsuit') id = 'owl';   // なりきりフクロウくん(ガチャの景品)はフクロウくんの絵
   const u = 'h' + (++HAT_N);
   const star = (cx, cy, r, f) => { let p = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; p += `${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)} `; } return `<polygon points="${p}" fill="${f}" stroke="#7a5a08" stroke-width=".6" stroke-linejoin="round"/>`; };
   const A = {
