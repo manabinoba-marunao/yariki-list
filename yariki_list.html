@@ -570,6 +570,7 @@ td.td-name { padding-left: 16px; text-align: left; }
 .pm-wpn.w4 { filter:drop-shadow(0 0 4px #9fd3ff); }
 .pm-wpn.wpn-owl { right:-18px; bottom:-12px; filter:drop-shadow(0 0 4px #3fd17f) drop-shadow(0 1px 2px #000); }
 .pm-wpn.wpn-owl svg { height:62px; }
+.owlpimg .pm-wpn.wpn-owl { right:-20px; bottom:-32px; transform:rotate(78deg); transform-origin:50% 53%; }
 @keyframes wpn-glow { 0%,100%{transform:rotate(32deg) scale(1)} 50%{transform:rotate(32deg) scale(1.1)} }
 .pm-fx { position:absolute; top:26px; left:-4px; font-size:17px; pointer-events:none; }
 .pm.st-bat .pm-fx { animation:fx-bat 1.2s ease-in-out infinite; }
@@ -3095,7 +3096,9 @@ const WEAPON_SVG = {
 };
 /* フクロウくんの鉛筆の自作の絵:gift/owlpencil.png(250×800・背景透明、上が先・上から86%のところを手でにぎる)を置くと、描いた絵のかわりに使う */
 (function(){ if (typeof Image === 'undefined') return; const im = new Image();
-  im.onload = () => { WEAPON_SVG.owl = '<svg viewBox="0 0 20 64" xmlns="http://www.w3.org/2000/svg"><image href="gift/owlpencil.png" x="0" y="0" width="20" height="64"/>%F</svg>'; try { renderParty(); } catch(e) {} };
+  im.onload = () => {   // 如意棒みたいに、まんなかを横からにぎる(手の位置をまんなかへ・横向きはCSSの .owlpimg)
+    WEAPON_SVG.owl = '<svg viewBox="0 0 20 64" xmlns="http://www.w3.org/2000/svg"><image href="gift/owlpencil.png" x="0" y="0" width="20" height="64"/><g transform="translate(0 -21)">%F</g></svg>';
+    document.documentElement.classList.add('owlpimg'); try { renderParty(); } catch(e) {} };
   im.src = 'gift/owlpencil.png'; })();
 /* ==== ガチャ大会の景品(アプリ):先生画面でわたすと、生徒の学習データの mq.gifts に入る。マル単もこれを読む ====
    owlpencil=フクロウくんの鉛筆(武器の見た目)/traveler=世界の旅人の帽子+称号/owlsuit=なりきりフクロウくん(かぶりもの+称号)/mt_owl・mt_world=マル単のきせかえ */
@@ -4093,6 +4096,8 @@ function renderBossView() {
 .mqs-wpn{z-index:4}
 .mqs-wpn{position:absolute;right:-20px;bottom:-8px;line-height:0;transform:rotate(35deg);transform-origin:50% 85%;filter:drop-shadow(0 2px 3px #000)}
 .mqs-wpn svg{height:66px;width:auto;display:block}
+.owlpimg .mqs-wpn.owlp{right:-30px;bottom:-34px;transform:rotate(78deg);transform-origin:50% 53%}
+.owlpimg .mqs-wpn.owlp svg{height:96px}
 .mqs-wpn.fist{font-size:30px;line-height:1;transform:none;right:-18px;bottom:0}
 .mqs-hero.dash .mqs-wpn{animation:mqsSwing .62s cubic-bezier(.6,0,.2,1)}
 .mqs-hero.dash .mqs-wpn.fist{animation:mqsFist .62s cubic-bezier(.6,0,.2,1)}
@@ -4657,7 +4662,7 @@ function mqStrike(o){
   const medal = hid != null && typeof equippedBadges === 'function' ? equippedBadges(hid)[0] : null;
   const gear = (hat ? `<span class="mqs-hat r${hat.rank}">${hatSVG(hat)}</span>` : '') + (medal && typeof medalSVG === 'function' ? `<span class="mqs-medal">${medalSVG(medal, 27)}</span>` : '');
   const wpn = magic ? `<span class="mqs-wpn fist">${E ? E.icon : '🔮'}</span>`
-    : (o.weaponHtml && o.weaponHtml.indexOf('<svg') === 0 ? `<span class="mqs-wpn">${o.weaponHtml}</span>` : `<span class="mqs-wpn fist">${o.weaponHtml || '👊'}</span>`);
+    : (o.weaponHtml && o.weaponHtml.indexOf('<svg') === 0 ? `<span class="mqs-wpn${o.owl ? ' owlp' : ''}">${o.weaponHtml}</span>` : `<span class="mqs-wpn fist">${o.weaponHtml || '👊'}</span>`);
   const digits = Array.from((Number(o.dmg)||0).toLocaleString()).map((c,i) => `<span style="animation-delay:${i*45}ms">${c}</span>`).join('');
   const label = magic ? (E ? `${E.icon} MARUNA ATTACK${o.mlv ? ' ・ マルナLv' + o.mlv : ''}` : '🔮 MARUNA ATTACK') : punch ? '👊 PUNCH' : o.owlsp ? '🦉✨ OWL SPECIAL' : o.owl ? '🦉 FUKUROU-GIRI' : '⚔ ATTACK';
   const msg = magic ? `${mqsEsc(o.spell || 'マル単のマルナ')}！` : punch ? 'こぶしでパンチ！' : o.owlsp ? 'なりきりフクロウくん×フクロウくんの鉛筆 奥義 不苦労百裂斬り！' : o.owl ? 'フクロウくんの鉛筆で 不苦労斬り！' : `${mqsEsc(o.weaponName || '')}で攻撃！`;
