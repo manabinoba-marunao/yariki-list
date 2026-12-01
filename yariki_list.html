@@ -568,10 +568,10 @@ td.td-name { padding-left: 16px; text-align: left; }
 .rank-avatar .wpn-inline svg { height:28px; }
 .pm-wpn.w5 { filter:drop-shadow(0 0 6px #ffd700) drop-shadow(0 0 2px #fff); animation:wpn-glow 1.8s ease-in-out infinite; }
 .pm-wpn.w4 { filter:drop-shadow(0 0 4px #9fd3ff); }
-.pm-wpn.wpn-owl { right:-18px; bottom:-12px; filter:drop-shadow(0 0 4px #3fd17f) drop-shadow(0 1px 2px #000); }
+.pm-wpn.wpn-owl { z-index:4; right:-18px; bottom:-12px; filter:drop-shadow(0 0 4px #3fd17f) drop-shadow(0 1px 2px #000); }
 .pm-wpn.wpn-owl svg { height:62px; }
 /* ふだん(仲間の画面)は、横に立てて、まんなかをにぎる */
-.owlpimg .pm-wpn.wpn-owl { right:-18px; bottom:-6px; transform:rotate(6deg); transform-origin:50% 53%; z-index:3; }
+.owlpimg .pm-wpn.wpn-owl { right:-18px; bottom:-6px; transform:rotate(6deg); transform-origin:50% 53%; z-index:4; }
 @keyframes wpn-glow { 0%,100%{transform:rotate(32deg) scale(1)} 50%{transform:rotate(32deg) scale(1.1)} }
 .pm-fx { position:absolute; top:26px; left:-4px; font-size:17px; pointer-events:none; }
 .pm.st-bat .pm-fx { animation:fx-bat 1.2s ease-in-out infinite; }
