@@ -4937,6 +4937,20 @@ function mqStrike(o){
 .sr .wk-name span{font:700 11px var(--mono);color:var(--ink2)}
 .sr .wk-name span.wk-ok{font-family:var(--font);color:var(--accent)}
 .sr .wk-name span.wk-later{font-family:var(--font);color:var(--ink3);font-weight:700}
+.sr .it-pace{font-size:12px;font-weight:700;color:var(--ink2);margin:2px 0 6px;line-height:1.5}
+.sr .it-pace b{font:900 16px var(--mono);color:var(--ink)}
+.sr .it-pace.hot b{color:var(--danger)}
+.sr .it-pace.over{color:var(--danger)}
+.sr .it-pace.ok{color:var(--accent)}
+.lap-log{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}
+.lap-log span{font:700 11px var(--font);background:var(--accent-light);color:var(--accent);border-radius:999px;padding:2px 8px}
+.lap-log span.goal{background:#1c1a16;color:#ffd166}
+.subj-pick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.subj-pick label{display:flex;align-items:center;gap:4px;font:700 13px var(--font);border:1.5px solid var(--border);border-radius:999px;padding:5px 10px;cursor:pointer}
+.subj-pick label:has(input:checked){border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff)}
+.subj-pick h5{width:100%;font-size:12px;color:var(--ink2);margin:6px 0 0}
+.tm-mysubs{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);margin:-4px 0 10px;flex-wrap:wrap}
+.tm-mysubs button{font:700 12px var(--font);padding:5px 10px;border-radius:999px;border:1.5px solid var(--accent);color:var(--accent);background:#fff;cursor:pointer}
 .sr .wk-name.juku{margin-top:12px;padding-top:8px;border-top:1px dashed var(--border)}
 .sr .juku-ctl{margin-top:10px;padding-top:8px;border-top:1px dashed var(--border)}
 .rg-sec{font-size:13px;font-weight:900;color:var(--ink);margin-top:4px}
@@ -5144,9 +5158,43 @@ function rulesCard(){
 const WORK_LEAD_DAYS = 14;  // 学校ワーク1周目の締め切り = テスト初日の何日前か
 const TIMER_MAX_MIN = 180;  // 止め忘れ対策:1回の記録は最大3時間
 
-const SUBJ_COLOR = {'英語':'#2563eb','数学':'#d97706','算数':'#d97706','国語':'#c0392b','理科':'#16a34a','社会':'#7c3aed','その他':'#6b6760','読書':'#0d9488'};
+const SUBJ_COLOR = {'英語':'#2563eb','数学':'#d97706','算数':'#d97706','国語':'#c0392b','理科':'#16a34a','社会':'#7c3aed','その他':'#6b6760','読書':'#0d9488',
+  '現代文':'#c0392b','古文':'#e0566b','漢文':'#9b2335','物理':'#16a34a','化学':'#0f9f8f','生物':'#65a30d','地学':'#4d7c0f',
+  '日本史':'#7c3aed','世界史':'#9333ea','地理':'#6d28d9','公共':'#a855f7','倫理':'#8b5cf6','政治・経済':'#7e22ce','情報':'#475569'};
+/* 大学受験生(高校生)の科目。自分の受験科目をえらぶと、タイマー・登竜門などはその科目だけになる */
+const HIGH_SUBJECT_GROUPS = [
+  ['英語・数学', ['英語','数学']],
+  ['国語', ['現代文','古文','漢文']],
+  ['理科', ['物理','化学','生物','地学']],
+  ['地歴・公民', ['日本史','世界史','地理','公共','倫理','政治・経済']],
+  ['情報', ['情報']]
+];
+const HIGH_SUBJECTS = HIGH_SUBJECT_GROUPS.flatMap(g=>g[1]);
 function stageOf(st){ const g = String(st && st.grade || ''); return g.startsWith('小') ? '小' : g.startsWith('高') ? '高' : '中'; }
-function studySubjects(st){ return stageOf(st)==='小' ? ['国語','算数','理科','社会','英語'] : ['英語','数学','国語','理科','社会']; }
+function studySubjects(st, d){
+  const s = stageOf(st);
+  if(s==='小') return ['国語','算数','理科','社会','英語'];
+  if(s==='高'){
+    d = d || (typeof SD!=='undefined' && SD && st && String(sdSid)===String(st.id) ? SD : null);
+    const my = d && Array.isArray(d.mySubs) ? d.mySubs.filter(x=>HIGH_SUBJECTS.includes(x)) : [];
+    return my.length ? HIGH_SUBJECTS.filter(x=>my.includes(x)) : HIGH_SUBJECTS.slice();
+  }
+  return ['英語','数学','国語','理科','社会'];
+}
+/* 高校生:自分の受験科目をえらぶ */
+function sdOpenSubs(){
+  const cur = studySubjects(currentStudent);
+  document.getElementById('sv-modal-body').innerHTML = `<h4>📚 受験科目をえらぶ</h4>
+    <p class="sv-note">大学受験で使う科目にチェックしてね。タイマー・登竜門・今週の目標は、えらんだ科目だけになります(あとで何回でも変えられます)。</p>
+    <div class="subj-pick">${HIGH_SUBJECT_GROUPS.map(([g,xs])=>`<h5>${g}</h5>${xs.map(x=>`<label style="--c:${SUBJ_COLOR[x]||'#2a6b4e'}"><input type="checkbox" class="my-sub" value="${x}" ${cur.includes(x)&&(SD.mySubs||[]).length?'checked':''}>${x}</label>`).join('')}`).join('')}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="sv-btn ghost" onclick="sdCloseModal()">やめる</button><button class="sv-btn" onclick="sdSaveSubs()">保存</button></div>`;
+  document.getElementById('sv-modal').classList.add('on');
+}
+function sdSaveSubs(){
+  const v = [...document.querySelectorAll('.my-sub:checked')].map(x=>x.value);
+  if(!v.length){ showToast('1つ以上えらんでね'); return; }
+  SD.mySubs = v; sdTimerPick = null; sdCloseModal(); sdSave(); renderStudy(); showToast('📚 受験科目を決めました！');
+}
 function studyMaterials(st){
   const s = stageOf(st);
   if(s==='小') return ['学校の宿題・ドリル','塾のテキスト','その他'];
@@ -5278,6 +5326,7 @@ function timerCard(st){
   const week = SD.sessions.filter(x=>sdKey(x.a)>=weekStart).reduce((a,x)=>a+(x.b-x.a)/6e4,0);
   const last = SD.sessions.length ? SD.sessions[SD.sessions.length-1] : null;
   return `<div class="sv-card"><h3>⏱ 勉強タイマー<span class="sub">${run?'計測中':'教科を選んでスタート'}</span></h3>
+    ${stageOf(st)==='高'?`<div class="tm-mysubs">${(SD.mySubs||[]).length?`📚 受験科目 ${studySubjects(st).length}科目`:'📚 まだ受験科目をえらんでいません'}<button onclick="sdOpenSubs()">${(SD.mySubs||[]).length?'変える':'受験科目をえらぶ'}</button></div>`:''}
     <div class="tm-subj">${subs.map(s=>`<button style="--c:${SUBJ_COLOR[s]||'#2a6b4e'}" aria-pressed="${s===sel}" ${run?'disabled':''} onclick="sdTimerPick='${s}';renderStudy()">${s}</button>`).join('')}</div>
     ${run?'':`<div class="tm-goal"><span>🎯 目標</span>${TM_GOALS.map(g=>`<button aria-pressed="${tmGoal()===g}" onclick="tmSetGoal(${g})">${g?g+'分':'なし'}</button>`).join('')}<button class="tm-snd" onclick="tmToggleSound()" title="音のオン・オフ">${tmSound()?'🔊':'🔇'}</button></div>`}
     <div class="tm-clock ${run?(SD.timer.pausedAt?'pause':'run'):''}" id="tm-clock">${run?tmFmt(tmElapsed(SD.timer)):'00:00:00'}</div>
@@ -5627,7 +5676,8 @@ function goalSources(){
   });
   (SD.targets||[]).forEach(t=>(t.items||[]).forEach(it=>{
     if((it.done||0) >= it.to) return;
-    out.push({key:`tg:${t.id}:${it.id}`, group:t.name, subj:it.subj, mat:it.mat, unit:it.unit||'p', from:Math.max(it.from,(it.done||0)+1), to:it.to});
+    const L = it.goalLaps ? (it.lap||1) : 0;
+    out.push({key:`tg:${t.id}:${it.id}${L?':L'+L:''}`, group:t.name, subj:it.subj, mat:it.mat+(L?` ${L}周目`:''), unit:it.unit||'p', from:Math.max(it.from,(it.done||0)+1), to:it.to});
   }));
   return out;
 }
@@ -5697,7 +5747,9 @@ function sdApplyGoal(g){
     return '期末テスト';
   }
   const t = (SD.targets||[]).find(x=>x.id===k[1]); const it = t && (t.items||[]).find(x=>x.id===k[2]); if(!it) return '';
+  if(k[3] && it.goalLaps && Number(k[3].slice(1)) !== (it.lap||1)) return t.name;   // その周はもう終わっている
   it.done = Math.min(it.to, Math.max(it.done||0, g.to));
+  itemLapUp(it);
   return t.name;
 }
 function sdGoalToggle(id, on){
@@ -6115,6 +6167,7 @@ function sdUsePhoto(){
 /* ---------- 登竜門:期末テスト以外の目標(単元テスト・入試など) ---------- */
 const TARGET_KINDS = [   // 登竜門に足せる目標の種類(上から順に選択肢に出る)
   {k:'入試対策', ic:'🎯', modes:[['text','入試テキストを終わらせる'],['kako','過去問演習']], note:'入試テキスト(Sロード・シリウス)を終わらせる/過去問を年度ごとに解く'},
+  {k:'英単語', ic:'🔤', note:'単語帳を何周も回そう。1周終わるたびに「〇周目」の記録が残ります'},
   {k:'テスト直し', ic:'🔁', modes:[['統一テスト','統一テスト'],['実力テスト','実力テスト']], note:'まちがえた問題を、できるまで最低3回やりなおす'},
   {k:'読書', ic:'📖', note:'読む本と、ページ(または冊数)を入れよう'},
   {k:'冬特訓', ic:'❄️', note:'冬特訓でやる教材と範囲'},
@@ -6138,12 +6191,14 @@ function tgMats(t, st){
   if(k==='入試対策') return ['Sロード','シリウス','入試の過去問'];
   if(k==='テスト直し') return [t.mode||'統一テスト', '解き直しノート'];
   if(k==='読書') return [];
+  if(k==='英単語') return stageOf(st)==='高' ? ['ターゲット1900','システム英単語','LEAP','速読英単語','DUO 3.0','学校の単語帳','マル単'] : ['学校の単語帳','単語テストのプリント','マル単'];
   if(k==='冬特訓') return ['冬期テキスト', ...studyMaterials(st).filter(m=>m!=='その他')];
   if(k==='夏特訓') return ['夏期テキスト', ...studyMaterials(st).filter(m=>m!=='その他')];
   return [...studyMaterials(st).filter(m=>m!=='その他'), '過去問'];
 }
 function tgUnits(t){
   if(t && t.kind==='読書') return [['p','ページ'],['冊','冊']];
+  if(t && t.kind==='英単語') return [['p','ページ'],['番','番(単語の番号)'],['章','章'],['回','回']];
   if(t && t.kind==='テスト直し') return [['問','問'],['p','ページ'],['回','回']];
   return [['p','ページ'],['章','章'],['回','回'],['問','問'],['冊','冊']];
 }
@@ -6160,7 +6215,32 @@ function gateCard(st){
   if(!t) return testCard(st).replace('<div class="sv-card gate">', '<div class="sv-card gate">'+gateTabs());
   return `<div class="sv-card gate">${gateTabs()}${targetBody(t)}</div>`;
 }
-function itemProg(it){ const n = it.to-it.from+1, d = Math.max(0, Math.min(it.to, it.done||0) - it.from + 1); return {n, d, p: n>0 ? d/n : 0}; }
+/* 範囲の進み具合。goalLaps(何周するか)がある教材(英単語など)は、目標の周数ぶんを 100% とする */
+function itemProg(it){
+  const size = Math.max(0, it.to-it.from+1), cur = Math.max(0, Math.min(it.to, it.done||0) - it.from + 1);
+  if(!it.goalLaps) return {n:size, d:cur, p: size>0 ? cur/size : 0, cur: size>0 ? cur/size : 0};
+  const G = it.goalLaps, L = it.lap||1, n = size*G, d = Math.min(n, size*(L-1) + cur);
+  return {n, d, p: n>0 ? d/n : 0, cur: size>0 ? cur/size : 0};
+}
+/* 1周終わったら記録して、次の周へ(目標の周数をこえても何周でも記録できる) */
+function itemLapUp(it){
+  if(!it.goalLaps || (it.done||0) < it.to) return 0;
+  const L = it.lap||1; it.lapLog = it.lapLog || []; it.lapLog.push({lap:L, end:sdToday()});
+  it.lap = L+1; it.done = 0; return L;
+}
+function unitWord(u){ return !u||u==='p' ? 'ページ' : u==='番' ? '語' : u; }
+function itemDue(t, it){ return it.due || t.date || null; }
+/* この教材を期限までに終わらせるには、1日どれくらい？ */
+function itemPaceHtml(t, it){
+  const due = itemDue(t, it), x = itemProg(it), rest = x.n - x.d, w = unitWord(it.unit);
+  if(rest<=0) return it.goalLaps ? `<div class="it-pace ok">🐉 目標の${it.goalLaps}周たっせい！ このまま何周でも記録できます</div>` : '';
+  if(!due) return `<div class="it-pace">⏰ 期限が決まっていません(「変更」から決めよう)</div>`;
+  const left = sdDiff(due, sdToday()), lapTxt = it.goalLaps ? `(${it.goalLaps}周まで)` : '';
+  if(left<0) return `<div class="it-pace over">⛔ 期限(${sdLabel(due)})をすぎた。のこり <b>${rest}</b> ${w}${lapTxt}</div>`;
+  if(left===0) return `<div class="it-pace hot">⏰ 今日が期限！ のこり <b>${rest}</b> ${w}${lapTxt}</div>`;
+  const pace = Math.ceil(rest/left);
+  return `<div class="it-pace ${pace>=10?'hot':''}">⏰ ${sdLabel(due)}まで あと${left}日 → <b>1日 ${pace}</b> ${w}${lapTxt}</div>`;
+}
 function targetBody(t){
   if(isKako(t)) return kakoBody(t);
   const today = sdToday(), items = t.items||[];
@@ -6169,21 +6249,25 @@ function targetBody(t){
   const kn = kindOf(t);
   const rest = n-d;
   const pace = left!=null && left>0 && rest>0 ? Math.ceil(rest/left) : null;
-  const title = `<div class="gate-title"><span class="kanji">克己</span><div><b>登竜門</b><small>${kn.ic} ${esc_(t.kind)}：${esc_(t.name)}</small></div>${t.date?`<span class="td">${t.kind==='読書'?'読みきる日':t.kind.endsWith('特訓')||t.kind==='テスト直し'||t.kind==='入試対策'?'しめきり':esc_(t.kind)}<br>${sdLabel(t.date)}</span>`:''}</div>
+  const title = `<div class="gate-title"><span class="kanji">克己</span><div><b>登竜門</b><small>${kn.ic} ${esc_(t.kind)}：${esc_(t.name)}</small></div>${t.date?`<span class="td">${t.kind==='読書'?'読みきる日':t.kind.endsWith('特訓')||['テスト直し','入試対策','英単語'].includes(t.kind)?'しめきり':esc_(t.kind)}<br>${sdLabel(t.date)}</span>`:''}</div>
     ${kn.note?`<div class="tg-note">${kn.ic} ${kn.note}</div>`:''}`;
   let box;
-  if(!items.length) box = `<div class="cz yellow"><div class="cz-h">⚠ まず範囲を入れよう</div>下の「＋ ${t.kind==='読書'?'本':'教材と範囲'}を足す」から、${t.kind==='読書'?'読む本とページ':'やる教材と範囲'}を入れてね。</div>`;
-  else if(rest<=0) box = `<div class="cz clear"><div class="cz-h">🐉 登竜成就！</div>${t.kind==='読書'?'ぜんぶ読みきった！':'ぜんぶの範囲を終えた。'}${left!=null&&left>=0&&!['読書','冬特訓','夏特訓','テスト直し'].includes(t.kind)?`本番まであと <b>${left}</b> 日、弱点を克服しよう！`:''}</div>`;
+  if(!items.length) box = `<div class="cz yellow"><div class="cz-h">⚠ まず範囲を入れよう</div>下の「＋ ${t.kind==='読書'?'本':t.kind==='英単語'?'単語帳':'教材と範囲'}を足す」から、${t.kind==='読書'?'読む本とページ':t.kind==='英単語'?'単語帳と範囲・何周するか':'やる教材と範囲'}を入れてね。</div>`;
+  else if(rest<=0) box = `<div class="cz clear"><div class="cz-h">🐉 登竜成就！</div>${t.kind==='読書'?'ぜんぶ読みきった！':'ぜんぶの範囲を終えた。'}${left!=null&&left>=0&&!['読書','冬特訓','夏特訓','テスト直し','英単語'].includes(t.kind)?`本番まであと <b>${left}</b> 日、弱点を克服しよう！`:''}</div>`;
   else if(left!=null && left<0) box = `<div class="cz over"><div class="cz-h">⛔ 日にちをすぎた</div>のこり <b>${rest}</b>。先生と相談して、次の目標を決めよう。</div>`;
   else box = `<div class="cz ${pace!=null&&pace>=10?'red':'green'}"><div class="cz-h">${left!=null?`${['入試','単元テスト','実力テスト','模試','検定','入試対策'].includes(t.kind)?'本番':'しめきり'}まであと ${left} 日`:'日にち未定'}</div>
       ${czBarP(n ? d/n : 0)}
       <div class="cz-m">のこり <b>${rest}</b> / ${n}${pace?`　1日 <b>${pace}</b> ずつで間に合う`:''}</div></div>`;
-  const rows = items.map(it=>{ const x = itemProg(it), u = it.unit||'p';
-    return `<div class="sr"><div class="h">${esc_(it.subj)}<span class="lap ${x.p>=1?'done':''}">${esc_(it.mat)}</span><span class="rg">${goalRange(it)} <button class="set" onclick="sdOpenItem('${t.id}','${it.id}')">変更</button></span></div>
-      ${pbarP(x.p)}
-      ${x.p<1?`<div class="ctl">${u==='p'?'p.':''}<input type="number" inputmode="numeric" value="${(it.done||0)>=it.from?it.done:''}" placeholder="${it.from}" onchange="sdSetItem('${t.id}','${it.id}',this.value)"> ${u==='p'?'':u}まで終わった　<button class="all" onclick="sdSetItem('${t.id}','${it.id}',${it.to})">ぜんぶ終わった</button></div>`:'<div class="ctl">✅ 終わった！</div>'}</div>`; }).join('');
+  if(!t.date && items.length) box += `<div class="cz yellow" style="padding:8px 12px"><b style="font-size:13px;font-family:var(--font)">⏰ 期限を決めよう</b>　下の「この目標(名前・日にち)を直す」から</div>`;
+  const rows = items.map(it=>{ const x = itemProg(it), u = it.unit||'p', L = it.lap||1, lp = !!it.goalLaps;
+    const log = lp && (it.lapLog||[]).length ? `<div class="lap-log">${it.lapLog.map(r=>`<span class="${r.lap===it.goalLaps?'goal':''}">${r.lap}周目 ✅ ${sdLabel(r.end)}</span>`).join('')}</div>` : '';
+    return `<div class="sr"><div class="h">${esc_(it.subj)}<span class="lap ${x.p>=1?'done':''}">${esc_(it.mat)}</span>${lp?`<span class="lap ${L>it.goalLaps?'done':'l1'}">${L}周目<small>/${it.goalLaps}</small></span>`:''}<span class="rg">${goalRange(it)} <button class="set" onclick="sdOpenItem('${t.id}','${it.id}')">変更</button></span></div>
+      ${log}
+      ${pbarP(lp ? x.cur : x.p)}
+      ${itemPaceHtml(t, it)}
+      ${(lp || x.p<1)?`<div class="ctl">${u==='p'?'p.':''}<input type="number" inputmode="numeric" value="${(it.done||0)>=it.from?it.done:''}" placeholder="${it.from}" onchange="sdSetItem('${t.id}','${it.id}',this.value)"> ${u==='p'?'':u}まで終わった　<button class="all" onclick="sdSetItem('${t.id}','${it.id}',${it.to})">${lp?`${L}周目 ぜんぶ終わった`:'ぜんぶ終わった'}</button></div>`:'<div class="ctl">✅ 終わった！</div>'}</div>`; }).join('');
   return `${title}${box}${rows}
-    <button class="sv-add" onclick="sdOpenItem('${t.id}')">＋ ${t.kind==='読書'?'本':'教材と範囲'}を足す</button>
+    <button class="sv-add" onclick="sdOpenItem('${t.id}')">＋ ${t.kind==='読書'?'本':t.kind==='英単語'?'単語帳':'教材と範囲'}を足す</button>
     <div style="text-align:right;margin-top:8px"><button style="font:700 12px var(--font);color:var(--accent);background:none;border:none;text-decoration:underline;cursor:pointer;padding:0" onclick="sdOpenTarget('${t.id}')">この目標(名前・日にち)を直す</button></div>`;
 }
 
@@ -6225,7 +6309,9 @@ function kakoTap(tid, y, s){
 function sdSetItem(tid, iid, v){
   const t = (SD.targets||[]).find(x=>x.id===tid), it = t && t.items.find(x=>x.id===iid); if(!it) return;
   const n = parseInt(v,10); it.done = isNaN(n) ? 0 : Math.min(it.to, Math.max(0, n));
-  if(it.done>=it.to) showToast(`🏅 ${it.subj} ${it.mat} クリア！`);
+  const fin = itemLapUp(it);
+  if(fin) showToast(fin===it.goalLaps ? `🐉 ${it.mat} 目標の${fin}周たっせい！` : `🔁 ${it.mat} ${fin}周目クリア！ ${fin+1}周目へ`);
+  else if(it.done>=it.to) showToast(`🏅 ${it.subj} ${it.mat} クリア！`);
   sdSave(); renderStudy();
 }
 let sdEditT = null, sdEditI = null;
@@ -6269,13 +6355,13 @@ function tgFormRender(){
   const K = TARGET_KINDS.find(x=>x.k===TGF.kind) || {}, editing = !!sdEditT;
   const auto = tgAutoName(); TGF._auto = auto;
   const ly = kakoLatest(), kako = TGF.kind==='入試対策' && TGF.mode==='kako';
-  const subsAll = studySubjects(currentStudent).slice(0,5);
+  const subsAll = studySubjects(currentStudent);
   document.getElementById('sv-modal-body').innerHTML = `<h4>${editing?'目標を直す':'登竜門に目標を足す'}</h4>
     <p class="sv-note">期末テストとは別に、いくつでも足せます。</p>
     <div class="gform">
       <label>種類<select id="tg-kind" onchange="tgChange()">${TARGET_KINDS.map(x=>`<option value="${x.k}" ${TGF.kind===x.k?'selected':''}>${x.ic} ${x.k}</option>`).join('')}</select></label>
-      ${K.modes?`<label>${TGF.kind==='テスト直し'?'どのテスト':'やること'}<select id="tg-mode" onchange="tgChange()">${K.modes.map(([v,l])=>`<option value="${v}" ${TGF.mode===v?'selected':''}>${l}</option>`).join('')}</select></label>`:`<label>${TGF.kind==='読書'?'読みきる日':['冬特訓','夏特訓'].includes(TGF.kind)?'特訓の最終日':'本番の日'}<input id="tg-date" type="date" value="${TGF.date||''}"></label>`}
-      ${K.modes?`<label class="full">${['入試対策','テスト直し'].includes(TGF.kind)?'しめきり':'本番の日'}<input id="tg-date" type="date" value="${TGF.date||''}"></label>`:''}
+      ${K.modes?`<label>${TGF.kind==='テスト直し'?'どのテスト':'やること'}<select id="tg-mode" onchange="tgChange()">${K.modes.map(([v,l])=>`<option value="${v}" ${TGF.mode===v?'selected':''}>${l}</option>`).join('')}</select></label>`:`<label>${TGF.kind==='読書'?'読みきる日':['冬特訓','夏特訓'].includes(TGF.kind)?'特訓の最終日':TGF.kind==='英単語'?'しめきり(期限)':'本番の日'}<input id="tg-date" type="date" value="${TGF.date||''}"></label>`}
+      ${K.modes?`<label class="full">${['入試対策','テスト直し'].includes(TGF.kind)?'しめきり(期限)':'本番の日'}<input id="tg-date" type="date" value="${TGF.date||''}"></label>`:''}
       <label class="full">名前<input id="tg-name" placeholder="${esc_(auto)}" value="${esc_(TGF.auto?'':TGF.name)}"></label>
       ${K.note?`<div class="full sv-note">${K.ic} ${K.note}</div>`:''}
       ${kako?`<div class="full kk-pick"><b>年度 <small style="font-weight:600;color:var(--ink2)">(はじめは${KAKO_DEFAULT}年分にチェック)</small></b>
@@ -6292,6 +6378,7 @@ function sdSaveTarget(){
   const name = TGF.name || tgAutoName();
   const kako = kind==='入試対策' && mode==='kako';
   if(kako && (!TGF.years.length || !TGF.subs.length)){ showToast('年度と教科を1つ以上えらんでね'); return; }
+  if(!date){ showToast('期限(日にち)を決めてね。1日どれくらいやればいいか出せるよ'); return; }
   SD.targets = SD.targets || [];
   let t;
   if(sdEditT){ t = SD.targets.find(x=>x.id===sdEditT); if(t) Object.assign(t, {kind, mode, name, date}); }
@@ -6309,13 +6396,18 @@ function sdOpenItem(tid, iid){
   const t = (SD.targets||[]).find(x=>x.id===tid); if(!t) return;
   const it = iid ? t.items.find(x=>x.id===iid) : null; sdEditT = tid; sdEditI = iid || null;
   const st = currentStudent, subs=[...studySubjects(st),'その他'];
-  const units = tgUnits(t), book = t.kind==='読書';
-  document.getElementById('sv-modal-body').innerHTML = `<h4>${esc_(t.name)}：教材と範囲</h4>
+  const units = tgUnits(t), book = t.kind==='読書', eitan = t.kind==='英単語';
+  const G = it ? (it.goalLaps||1) : (eitan ? 3 : 1);
+  document.getElementById('sv-modal-body').innerHTML = `<h4>${esc_(t.name)}：${eitan?'単語帳':'教材'}と範囲</h4>
     <div class="gform">
-      ${book?`<input type="hidden" id="ti-subj" value="読書">`:`<label>教科<select id="ti-subj">${subs.map(s=>`<option ${it&&it.subj===s?'selected':''}>${s}</option>`).join('')}</select></label>`}
+      ${book?`<input type="hidden" id="ti-subj" value="読書">`:eitan?`<input type="hidden" id="ti-subj" value="英語">`:`<label>教科<select id="ti-subj">${subs.map(s=>`<option ${it&&it.subj===s?'selected':''}>${s}</option>`).join('')}</select></label>`}
       <label>単位<select id="ti-unit">${units.map(([v,l])=>`<option value="${v}" ${it&&it.unit===v?'selected':''}>${l}</option>`).join('')}</select></label>
       <label class="full">${book?'本の名前':'教材'}<input id="ti-mat" list="ti-mats" placeholder="${book?'例:星の王子さま':'例:'+esc_(tgMats(t,st).slice(0,2).join(' / '))}" value="${it?esc_(it.mat):''}"><datalist id="ti-mats">${tgMats(t,st).map(m=>`<option value="${esc_(m)}">`).join('')}</datalist></label>
       <label class="full">どこからどこまで<span class="rng"><input id="ti-from" type="number" inputmode="numeric" value="${it?it.from:''}"><span>〜</span><input id="ti-to" type="number" inputmode="numeric" value="${it?it.to:''}"></span></label>
+      ${eitan||(it&&it.goalLaps)?`<label>何周する？<select id="ti-laps">${[1,2,3,4,5,6,7,8,10].map(n=>`<option value="${n}" ${G===n?'selected':''}>${n}周</option>`).join('')}</select></label>`:''}
+      <label ${eitan||(it&&it.goalLaps)?'':'class="full"'}>期限(いつまでに)<input id="ti-due" type="date" value="${it&&it.due?it.due:(t.date||'')}"></label>
+      <p class="sv-note full" style="margin:0">⏰ 期限を入れると「1日 何${eitan?'ページ(語)':'ページ'}やればいいか」が出ます。${eitan?'何周しても、1周ごとの記録が残ります。':''}</p>
+      ${it&&it.goalLaps&&((it.lapLog||[]).length||(it.lap||1)>1)?`<p class="sv-note full" style="margin:0">いま ${it.lap||1}周目(終わった周:${(it.lapLog||[]).map(r=>r.lap+'周目 '+sdLabel(r.end)).join('、')||'なし'})</p>`:''}
       <div class="full" style="display:flex;gap:8px;justify-content:space-between">
         ${it?`<button class="sv-btn ghost" onclick="sdDelItem()">消す</button>`:'<span></span>'}
         <span style="display:flex;gap:8px"><button class="sv-btn ghost" onclick="sdCloseModal()">やめる</button><button class="sv-btn" onclick="sdSaveItem()">保存</button></span></div>
@@ -6327,16 +6419,19 @@ function sdSaveItem(){
   const g = id=>document.getElementById(id).value.trim();
   const from = parseInt(g('ti-from'),10), to = parseInt(g('ti-to'),10);
   if(isNaN(from)||isNaN(to)||to<from){ showToast('範囲を数字で正しく入れてね'); return; }
-  const data = {subj:g('ti-subj'), unit:g('ti-unit'), mat:g('ti-mat')||(g('ti-subj')==='読書'?'本':'教材'), from, to};
-  if(sdEditI){ const it = t.items.find(x=>x.id===sdEditI); if(it) Object.assign(it, data); }
-  else t.items.push(Object.assign({id:'i'+Date.now().toString(36), done:0}, data));
+  const data = {subj:g('ti-subj'), unit:g('ti-unit'), mat:g('ti-mat')||(g('ti-subj')==='読書'?'本':t.kind==='英単語'?'単語帳':'教材'), from, to};
+  const due = g('ti-due'); if(!due){ showToast('期限(いつまでに)を決めてね'); return; }
+  data.due = due === t.date ? null : due;   // 目標の期限と同じなら、目標の期限についていく
+  const lapEl = document.getElementById('ti-laps'); if(lapEl){ const G = parseInt(lapEl.value,10)||1; data.goalLaps = G; }
+  if(sdEditI){ const it = t.items.find(x=>x.id===sdEditI); if(it){ Object.assign(it, data); if(it.goalLaps && !it.lap) it.lap = 1; } }
+  else t.items.push(Object.assign({id:'i'+Date.now().toString(36), done:0}, data, data.goalLaps?{lap:1, lapLog:[]}:{}));
   sdCloseModal(); sdSave(); renderStudy();
 }
 function sdDelItem(){
   const t = (SD.targets||[]).find(x=>x.id===sdEditT); if(!t) return;
   if(!confirm('この教材を消しますか？')) return;
   t.items = t.items.filter(x=>x.id!==sdEditI);
-  SD.goals.forEach(g=>{ if(g.src==='tg:'+sdEditT+':'+sdEditI) g.src = null; });
+  SD.goals.forEach(g=>{ const k = 'tg:'+sdEditT+':'+sdEditI; if(g.src===k || String(g.src||'').startsWith(k+':')) g.src = null; });
   sdCloseModal(); sdSave(); renderStudy();
 }
 
