@@ -1674,13 +1674,42 @@ async function loadGachaTeacher() {
 }
 /* ガチャ大会の景品(アプリ):当たった子の行で、ボタンを押すとわたす(もう一度押すと取り消し) */
 function giftTeacherHtml(){
-  return `<div style="margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--ink)">🎁 ガチャ大会の景品(アプリ)をわたす</div>
+  return `<div style="margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--ink)">🎁 ガチャ大会・ボス討伐の景品(アプリ)をわたす</div>
     <div style="margin-bottom:6px;">カプセルから出た子の行で、当たった景品を押してください。色がついたら渡せています(もう一度押すと取り消し)。マル単のきせかえは、その子がマル単を開いたときに使えるようになります。</div>
+    ${GIFTS.filter(g => g.from).map(g => `<div style="margin-bottom:6px;"><button data-g-all="${g.id}" style="font-weight:700">🎁 「${esc_(g.name)}」を全員にわたす</button> <small>(${esc_(g.from)}。まだ持っていない子にだけわたします)</small></div>`).join('')}
     <table><thead><tr><th>名前</th><th>景品</th></tr></thead><tbody>` +
     rosterStudents().map(s => `<tr><td>${esc_(s.nickname || s.name)}</td><td>${GIFTS.map(g => {
       const on = hasGift(s.id, g.id);
       return `<button data-g-gift="${s.id}" data-g="${g.id}" title="${esc_(g.desc)}" style="margin:2px;${on ? 'background:#C2410C;color:#fff;border-color:#C2410C' : ''}">${on ? '✓ ' : ''}${esc_(g.name)}</button>`;
     }).join('')}</td></tr>`).join('') + `</tbody></table>`;
+}
+/* ボス討伐のごほうびなど:まだ持っていない子全員に、1人ずつ順番にわたす */
+async function giftGiveAll(g, btn){
+  const gg = GIFTS.find(x => x.id === g); if (!gg) return;
+  const todo = rosterStudents().filter(s => !hasGift(s.id, g));
+  if (!todo.length) { showToast(`全員がもう「${gg.name}」を持っています`); return; }
+  if (!confirm(`「${gg.name}」を ${todo.length}人 にわたします。よろしいですか?`)) return;
+  if (btn) btn.disabled = true;
+  let ok = 0, ng = [];
+  for (const st of todo) {
+    if (btn) btn.textContent = `わたしています… ${ok + ng.length + 1}/${todo.length}`;
+    try {
+      const r = await api('getStudy', { studentId: st.id });
+      if (!r || !r.ok) throw new Error('get');
+      let obj = {}; try { obj = r.data ? JSON.parse(r.data) : {}; } catch(e) { obj = {}; }
+      if (!obj || typeof obj !== 'object') obj = {};
+      obj = sdFresher(obj, st.id);
+      const mq = Object.assign({}, obj.mq || {});
+      const list = Array.isArray(mq.gifts) ? mq.gifts.slice() : [];
+      if (!list.includes(g)) list.push(g);
+      mq.gifts = list; obj.mq = mq;
+      const w = await api('saveStudy', { studentId: st.id, data: JSON.stringify(obj) });
+      if (!w || !w.ok) throw 0;
+      MQB[String(st.id)] = mq; ok++;
+    } catch(e) { ng.push(st.nickname || st.name); }
+  }
+  showToast(`「${gg.name}」を ${ok}人 にわたしました` + (ng.length ? `(わたせなかった子:${ng.join('、')}。もう一度押してください)` : ''), 6000);
+  renderGachaTeacher();
 }
 async function giftToggle(id, g, btn){
   if (btn) btn.disabled = true;
@@ -1717,6 +1746,7 @@ function renderGachaTeacher() {
       <td style="white-space:nowrap"><button class="use" data-g-use="${s.id}" ${t.available > 0 ? '' : 'disabled'}>使う</button> <button data-g-undo="${s.id}" ${t.used > 0 ? '' : 'disabled'} title="押しまちがいを1枚もどす">↩</button></td></tr>`).join('') +
     `</tbody></table>` + giftTeacherHtml();
   box.querySelectorAll('[data-g-gift]').forEach(b => b.onclick = () => giftToggle(b.dataset.gGift, b.dataset.g, b));
+  box.querySelectorAll('[data-g-all]').forEach(b => b.onclick = () => giftGiveAll(b.dataset.gAll, b));
   box.querySelectorAll('[data-g-use]').forEach(b => b.onclick = () => gachaUse(b.dataset.gUse, 1));
   box.querySelectorAll('[data-g-undo]').forEach(b => b.onclick = () => gachaUse(b.dataset.gUndo, -1));
 }
@@ -2688,7 +2718,7 @@ function rewardCheck(){
       const owned = new Set((p.hats || s.hats || []));
       const items = add.map(k => { const [t, i] = [k.slice(0, 1), k.slice(2)];
         if (t === 'h') { const h = HATS.find(x => x.id === i); return h && !owned.has(h.id) ? { hat:h, name:h.name, cond:h.cond } : null; }
-        const g = GIFTS.find(x => x.id === i); return g ? { name:g.name, cond:'ガチャ大会の景品(' + g.app + ')' } : null; }).filter(Boolean);
+        const g = GIFTS.find(x => x.id === i); return g ? { name:g.name, cond:(g.from || 'ガチャ大会の景品') + '(' + g.app + ')' } : null; }).filter(Boolean);
       if (items.length) showReward({ kind:'news', items });
       p.catalog = [...new Set([...s.catalog, ...cat])]; } }
   if (Object.keys(p).length) rwPatch(id, p);
@@ -3107,6 +3137,7 @@ const GIFTS = [
   { id:'owlpencil', app:'やりきリスト', name:'フクロウくんの鉛筆', desc:'武器の見た目がフクロウくんの鉛筆になる' },
   { id:'traveler',  app:'やりきリスト', name:'世界の旅人の帽子',   desc:'かぶりもの+称号「世界の旅人」' },
   { id:'owlsuit',   app:'やりきリスト', name:'なりきりフクロウくん', desc:'フクロウくんのかぶりもの+称号「フクロウくん」' },
+  { id:'reindeer',  app:'やりきリスト', name:'ワルトナカイのフード', desc:'トナカイのボスを倒したごほうびのかぶりもの', from:'ボス討伐のごほうび' },
   { id:'mt_owl',    app:'マル単',       name:'きせかえ フクロウくん', desc:'マル単の特別きせかえ' },
   { id:'mt_world',  app:'マル単',       name:'きせかえ 塾長と世界旅行', desc:'マル単の特別きせかえ' },
 ];
@@ -6875,8 +6906,9 @@ function giftNotice(){
   let seen = []; try { seen = JSON.parse(localStorage.getItem(k) || '[]'); } catch(e) {}
   const fresh = giftsOf(id).filter(g => !seen.includes(g));
   if (!fresh.length) return;
-  const names = fresh.map(g => (GIFTS.find(x => x.id === g) || {}).name || g);
-  showToast(`🎁 ガチャ大会の景品「${names.join('」「')}」が届いたよ！`, 5000);
+  const gs = fresh.map(g => GIFTS.find(x => x.id === g) || { name:g });
+  const names = gs.map(g => g.name), boss = gs.every(g => g.from);
+  showToast(boss ? `🎁 ${gs[0].from}「${names.join('」「')}」が届いたよ！` : `🎁 ガチャ大会の景品「${names.join('」「')}」が届いたよ！`, 5000);
   try { localStorage.setItem(k, JSON.stringify(giftsOf(id))); } catch(e) {}
 }
 let MQB_OK = false;
@@ -7326,6 +7358,7 @@ const HATS = [
   { id:'wizard',  name:'魔法使いの帽子',     cond:'マル単でマルを50個あつめる',     rank:3, maru:50 },
   { id:'traveler', name:'世界の旅人の帽子',   cond:'ガチャ大会の景品(当たった人だけ)', rank:3, gift:'traveler', title:'世界の旅人' },
   { id:'owlsuit',  name:'なりきりフクロウくん', cond:'ガチャ大会の景品(当たった人だけ)', rank:3, gift:'owlsuit', title:'フクロウくん', ti:'🦉' },
+  { id:'reindeer', name:'ワルトナカイのフード', cond:'トナカイのボスを倒したごほうび', rank:2, gift:'reindeer' },
 ];
 /* 称号:称号つきのかぶりものをかぶっている間だけ出る */
 function titleTag(id){ const h = typeof wornHat === 'function' ? wornHat(id) : null; return h && h.title ? ` <span style="color:#ffd700;font-weight:700">${h.ti || '🌏'}${esc(h.title)}</span>` : ''; }
