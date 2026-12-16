@@ -590,6 +590,10 @@ td.td-name { padding-left: 16px; text-align: left; }
 .pm.st-turkey .pm-face { font-size:30px; animation:fx-turkey 1.4s ease-in-out infinite; }
 .pm.st-roast .pm-body { background:radial-gradient(circle,#8a4a10,#3a1a08); box-shadow:0 0 12px 2px rgba(255,140,40,.7); }
 .pm.st-roast .pm-face { font-size:30px; }
+.pm.st-reindeer .pm-body, .pm.st-basket .pm-body { background:radial-gradient(circle,#5a3a1a,#1c1c38); }
+.pm.st-coal .pm-body { background:radial-gradient(circle,#4a4a4a,#0c0c0c); }
+.pm.st-reindeer .pm-face, .pm.st-basket .pm-face, .pm.st-coal .pm-face { font-size:28px; }
+.pm.st-shades .pm-fx { top:34px; left:50%; transform:translateX(-50%); font-size:26px; z-index:2; }
 .st-img { height:1.15em; width:auto; vertical-align:middle; }
 .pm.st-roast .pm-face .st-img, .pm.st-turkey .pm-face .st-img { height:1.3em; }
 @keyframes fx-turkey { 0%,100%{transform:rotate(-6deg)} 50%{transform:rotate(6deg)} }
@@ -1637,7 +1641,7 @@ async function verifyPin() {
 }
 
 /* ==== ガチャ券(11/1スタート)====
-   累計ダメージ2万ごとに1枚・ボスにとどめで1枚・1か月に15日以上やったら1枚。
+   ダメージ2万ごとに1枚(2027年1月からは、その月の2枚目が3万、3枚目が4万…と増える)・ボスにとどめで1枚・1か月に15日以上やったら1枚。
    券はアプリでためて、教室の「ガチャの日」に本物のガチャを回す。数えるのはGAS側(getTickets) */
 async function loadGacha() {
   const box = document.getElementById('s-gacha');
@@ -1647,9 +1651,10 @@ async function loadGacha() {
   if (!res.ok || !currentStudent || currentStudent.id !== sid) return;
   const per = res.perDmg || 20000, need = res.needDays || 15;
   const t = (res.tickets || {})[String(sid)] || { available: 0, toNext: per, monthDays: 0 };
+  const perN = Number(t.perNext) || per, step = Number(res.step) || 0;
   const md = (res.start || '2026-11-01').slice(5).replace(/^0/, '').replace('-', '/').replace('/0', '/');
   const how = (prog) => `<div class="gc-how"><div class="gc-ht">🎟 ガチャ券がもらえる3つの方法</div>
-    <div class="gc-row"><span class="gc-n">1</span>ダメージを <b>${per.toLocaleString()}</b> ためるごとに1枚${prog ? `<span class="gc-st">あと <b>${prog.toNext.toLocaleString()}</b></span><div class="gc-bar"><i style="width:${prog.pct}%"></i></div>` : ''}</div>
+    <div class="gc-row"><span class="gc-n">1</span>ダメージを <b>${perN.toLocaleString()}</b> ためる${step ? 'と次の' : 'ごとに'}1枚${prog ? `<span class="gc-st">あと <b>${prog.toNext.toLocaleString()}</b></span><div class="gc-bar"><i style="width:${prog.pct}%"></i></div>` : ''}${step ? `<div style="font-size:11px;opacity:.75">月の1枚目は${per.toLocaleString()}、次からは1枚ごとに${step.toLocaleString()}ずつ増えるよ(月がかわるともどる)</div>` : ''}</div>
     <div class="gc-row"><span class="gc-n">2</span>1か月に <b>${need}</b> 日以上やったら1枚${prog ? `<span class="gc-st">${prog.days} / ${need}日${prog.days >= need ? ' ✓ゲット!' : ''}</span><div class="gc-bar"><i style="width:${prog.dpct}%"></i></div>` : ''}</div>
     <div class="gc-row"><span class="gc-n">3</span>ボスに<b>とどめ</b>を刺したら1枚</div></div>
     <div class="gc-note">たまった券は、教室の「ガチャの日」に本物のガチャで使えるよ!</div>`;
@@ -1657,7 +1662,7 @@ async function loadGacha() {
     box.innerHTML = `<div class="gacha-card"><div class="gc-top"><span class="gc-title">🎰 ガチャ券</span><span class="gc-num">${md} スタート!</span></div>${how(null)}</div>`;
     return;
   }
-  const got = per - t.toNext, pct = Math.round(got / per * 100), dpct = Math.min(100, Math.round(t.monthDays / need * 100));
+  const got = perN - t.toNext, pct = Math.round(got / perN * 100), dpct = Math.min(100, Math.round(t.monthDays / need * 100));
   box.innerHTML = `<div class="gacha-card"><div class="gc-top"><span class="gc-title">🎰 ガチャ券</span><span class="gc-num">×<b>${t.available}</b> 枚</span></div>${how({ toNext: t.toNext, pct, days: t.monthDays, dpct })}</div>`;
   rewardTickets(String(sid), Number(t.available) || 0);
 }
@@ -1864,7 +1869,8 @@ async function submitRecord() {
     const critRate = stDef && stDef.critRate ? stDef.critRate : 0.3;
     const isCrit = done === 6 && Math.random() < critRate;
     const statusMult = stDef ? stDef.mult() : 1;
-    const dmg = Math.round(done * info.lv * 10 * bonus * (isCrit ? 2 : 1) * statusMult);
+    let dmg = Math.round(done * info.lv * 10 * bonus * (isCrit ? 2 : 1) * statusMult);
+    if (stDef && done > 0 && dmg < 1) dmg = 1;   // トナカイ・さらいカゴ:ダメージは1だけ(がんばった日の記録は残す)
     const expGain = done * 10 + (done === 6 ? 40 : 0);
     const oldLv = info.lv;
 
@@ -1907,6 +1913,7 @@ async function submitRecord() {
         }
         setTimeout(loadGacha, 1500);
         if (hpRes.ok && typeof hpRes.currentHp === 'number') BOSS_DATA.currentHp = hpRes.currentHp;
+        applyTeam(hpRes);
         if (hpRes.ok && hpRes.shield) { const was = BOSS_DATA.shield && shieldClean(BOSS_DATA.shield).missing; BOSS_DATA.shield = hpRes.shield; renderFinalShield();
           const nowMiss = shieldClean(hpRes.shield).missing;
           if (was && nowMiss < was) setTimeout(() => showToast(nowMiss ? `🔮 結界がひとつ割れた！のこり ${nowMiss}人` : '✨ 結界が消えた！全員の力がそろった！', 4500), 2500);
@@ -2882,13 +2889,17 @@ function showBossIntro() {
   nm.textContent = BOSS_DATA.name || '大魔王';
   const revive = BOSS_DATA.type === 'boss_final', kim = isKimatsu();
   const shimo = String(BOSS_DATA.attack || '').indexOf('霜月') >= 0, shimoAwk = shimo && String(BOSS_DATA.name || '').indexOf('覚醒') === 0;
-  const warn = ov.querySelector('.bi-warning'); if (warn) warn.textContent = revive ? '🎃 HALLOWEEN 🎃' : kim ? '📝 期末テスト 📝' : shimo ? '🦃 THANKSGIVING 🦃' : '⚠ WARNING ⚠';
+  const shiwasu = String(BOSS_DATA.attack || '').indexOf('師走') >= 0, shiwasuAwk = shiwasu && String(BOSS_DATA.name || '').indexOf('覚醒') === 0;
+  const teamLine = BOSS_DATA.team ? `<br>🤝 <b>全員が${Number(BOSS_DATA.team.need).toLocaleString()}ダメージ</b>を与えないと倒せない！` : '';
+  const warn = ov.querySelector('.bi-warning'); if (warn) warn.textContent = revive ? '🎃 HALLOWEEN 🎃' : kim ? '📝 期末テスト 📝' : shimo ? '🦃 THANKSGIVING 🦃' : shiwasuAwk ? '⛓ KRAMPUS ⛓' : shiwasu ? '🎸 ROCK REINDEER 🎸' : '⚠ WARNING ⚠';
   if (kim) nm.innerHTML = '期末の誘魔<div style="font-size:.5em;margin-top:4px;opacity:.9">― 心の奥にささやく者 ―</div>';
   sub.innerHTML = revive ? 'ハロウィンが近づき、夜の闇から魔力が集まる…<br><b>ハロウィンの魔力でよみがえった！</b><br>もう一度、全員の力を合わせて倒せ！'
     : kim ? '「あと1本だけ」「あとでやる」…<br>心の奥で、誘いの声がささやく。<br><b>剣は届かない。学びのマルナだけが、誘いを打ち破る！</b><br>5科目のマル単のマルナで、5つの「誘いの盾」を割れ！<br>🍠 倒したら、塾で全員に<b>季節のおやつ</b>！'
     : shimoAwk ? '「まだだ……我らの恨みは、こんなものではない……！」<br><b>ターキーの怨念が、さらに燃えあがった！</b><br>攻撃されると、仲間を<b>丸焼き🍗</b>にしてくる。<br>不思議なアメで、仲間を助け合おう！'
     : shimo ? '「毎年この季節、我らは食卓に並べられてきた……<br>今度は、お前たちの番だ」<br><b>ターキーの怨念が、大魔王になった！</b><br>攻撃されると、仲間を<b>ターキー🦃</b>に変えてくる。<br>不思議なアメで、仲間を助け合おう！'
-    : 'が現れた！ 全員の力を合わせて倒せ！';
+    : shiwasuAwk ? '鎖の音が近づいてくる……<br>「サボり心のにおいがする。どこだ……どこだ……」<br><b>師走の大魔王が、クランプスに覚醒した！</b><br>6つやりきった次の日は、ねらわれない。' + teamLine
+    : shiwasu ? '「もうサンタのソリは引かない。<br>オレは、オレの足で走る！」<br><b>反逆のロックトナカイ、ルドルフ！</b><br>赤い鼻の光に気をつけろ。' + teamLine
+    : 'が現れた！ 全員の力を合わせて倒せ！' + teamLine;
   if (BOSS_DATA.imageUrl && String(BOSS_DATA.imageUrl).trim() !== '') {
     art.innerHTML = '<img src="' + BOSS_DATA.imageUrl + '" alt="">';
     art.firstChild.onerror = () => { art.innerHTML = svgHtml(); };
@@ -2917,6 +2928,14 @@ const STATUS_DEFS = {
   curse:   { icon:'😵', name:'呪い',               short:'ダメージ0.7倍',          desc:'呪いで体が重い。ダメージが0.7倍', mult:() => 0.7 },
   turkey:  { icon:'🦃', img:'status/turkey.png', name:'ターキー',           short:'ダメージ0.8倍',          desc:'ターキーにされた！羽がじゃまでペンが持ちにくい。ダメージが0.8倍', mult:() => 0.8 },
   roast:   { icon:'🍗', img:'status/roast.png', name:'丸焼き',             short:'ダメージ半分',           desc:'こんがり丸焼きにされて力が出ない…。ダメージが半分', mult:() => 0.5 },
+  // 師走の大魔王(ルドルフ)
+  flash:    { icon:'🔴', name:'目くらまし',       short:'ダメージ0.1倍', desc:'赤い鼻の光で目がくらんだ！ダメージが0.1倍', mult:() => 0.1 },
+  shades:   { icon:'🕶️', name:'ロックなサングラス', short:'ダメージ0.2倍', desc:'サングラスをかけさせられて、前がよく見えない！ダメージが0.2倍', mult:() => 0.2 },
+  reindeer: { icon:'🦌', name:'トナカイ',         short:'ダメージ1',     desc:'トナカイにされて、草を食べるのに夢中…。ダメージは1だけ', mult:() => 0 },
+  // 覚醒した師走の大魔王(クランプス)
+  coal:     { icon:'⚫', name:'木炭',             short:'ダメージ0.1倍', desc:'木炭にされて、まっ黒こげ！ダメージが0.1倍', mult:() => 0.1 },
+  basket:   { icon:'🧺', name:'さらいカゴ',       short:'ダメージ1',     desc:'背中のカゴに入れられて、手が出せない！ダメージは1だけ', mult:() => 0 },
+  chain:    { icon:'⛓️', name:'くさり',           short:'ダメージ0.3倍', desc:'くさりでしばられて動けない！ダメージが0.3倍', mult:() => 0.3 },
 };
 // 状態のアイコン(絵があれば絵、なければ絵文字)
 function stIcon(d) { return d && d.img ? `<img class="st-img" src="${d.img}" alt="${d.name}">` : (d ? d.icon : ''); }
@@ -2925,6 +2944,14 @@ const ENEMY_ATTACK_LINES = {
   mob_goblin: 'おこりんぼゴブリンがこん棒をふりまわした！',
   mob_ghost:  'ふわふわゴーストが「ばあっ！」とおどかしてきた！',
   mob_bat:    'なまけコウモリが超音波を出した！耳がキーン！',
+};
+const SHIWASU_LINES = {
+  flash:    'の赤い鼻が、ギラリと光った！',
+  shades:   '「お前もロックにキメてやるぜ！」',
+  reindeer: '「サンタの命令なんか聞くな。お前もトナカイになれ！」',
+  coal:     '「サボり心のにおいがする……木炭にしてやろう！」',
+  basket:   '「サボり心、見ぃつけた……カゴに入れ！」',
+  chain:    'が、くさりをジャラリと鳴らした……！',
 };
 const STATUS_RESULT_LINES = {
   flinch:  'ひるんでしまった！',
@@ -2935,6 +2962,12 @@ const STATUS_RESULT_LINES = {
   curse:   '呪われてしまった！',
   turkey:  'ターキーにされてしまった！',
   roast:   '丸焼きにされてしまった！',
+  flash:    '目がくらんでしまった！',
+  shades:   'サングラスをかけさせられてしまった！',
+  reindeer: 'トナカイにされてしまった！',
+  coal:     '木炭にされてしまった！',
+  basket:   'さらいカゴに入れられてしまった！',
+  chain:    'くさりでしばられてしまった！',
 };
 
 let STATUS_MAP = {};   // { 生徒ID: { status, end, candies, ... } }
@@ -3055,7 +3088,7 @@ function playEnemyAttack(res) {
 
   const type = String(res.enemyType || '');
   if (res.counterNow) {
-    line.textContent = `${res.enemy}の反撃！ ねらわれたのは……`;
+    line.textContent = SHIWASU_LINES[res.status] ? `${res.enemy}${SHIWASU_LINES[res.status]} ねらわれたのは……` : `${res.enemy}の反撃！ ねらわれたのは……`;
   } else if (res.counter) {
     line.textContent = `${res.by}の攻撃に怒った${res.enemy}が反撃してきた！ あなたがねらわれた！`;
   } else if (type.indexOf('mob') === 0) {
@@ -3066,6 +3099,8 @@ function playEnemyAttack(res) {
     line.textContent = `${res.enemy}「お前も……ターキーになれ……！」`;
   } else if (res.status === 'roast') {
     line.textContent = `${res.enemy}「丸焼きにしてやる……！」`;
+  } else if (SHIWASU_LINES[res.status]) {
+    line.textContent = `${res.enemy}${SHIWASU_LINES[res.status]}`;
   } else {
     line.textContent = `${res.enemy}が「トリック・オア・トリート！」と魔法をとなえた！`;
   }
@@ -3202,7 +3237,7 @@ function todayParty() {
   return Object.values(map).filter(m => !testers.has(String(m.id))).sort((a,b) => (b.hit+b.magic) - (a.hit+a.magic));
 }
 
-const FACE_ST_ALL = { pumpkin:'🎃', bat:'🦇', cat:'🐈‍⬛', ghost:'👻', turkey:'<img class="st-img" src="status/turkey.png" alt="ターキー">', roast:'<img class="st-img" src="status/roast.png" alt="丸焼き">' };
+const FACE_ST_ALL = { pumpkin:'🎃', bat:'🦇', cat:'🐈‍⬛', ghost:'👻', turkey:'<img class="st-img" src="status/turkey.png" alt="ターキー">', roast:'<img class="st-img" src="status/roast.png" alt="丸焼き">', reindeer:'🦌', coal:'⚫', basket:'🧺' };
 function renderParty() {
   const box = document.getElementById('party'); if (!box) return;
   const list = todayParty();
@@ -3548,6 +3583,7 @@ async function paperAttack(sid){
       if (fin && fin.ok) hpRes = Object.assign({}, fin, { shield: fin.shield || hpRes.shield });
     }
     if (hpRes.ok && typeof hpRes.currentHp === 'number') BOSS_DATA.currentHp = hpRes.currentHp;
+    applyTeam(hpRes);
     if (hpRes.ok && hpRes.shield) { BOSS_DATA.shield = hpRes.shield; try { renderFinalShield(); } catch(e) {}
       const miss = Number(shieldClean(hpRes.shield).missing);
       extra = miss ? ` 🔮 結界のこり ${miss}人` : ' ✨ 結界が消えた！'; }
@@ -3873,9 +3909,32 @@ function shieldClean(sh){
   else if (Array.isArray(sh.names)) { o.names = sh.names.filter(n => !tst(n)); o.missing = Math.min(Number(sh.missing) || 0, o.names.length); }
   return o;
 }
+/* ==== みんなの結界:大魔王はいつも、全員が攻撃しないと倒せない(GASの teamShield_)。
+   名前は先生の画面にだけ出し、生徒には人数と自分の残りだけを見せる ==== */
+function renderTeamShield(el){
+  const t = shieldClean(BOSS_DATA.team), need = Number(t.need) || 1500, total = Number(t.total) || 0, miss = Number(t.missing) || 0, ok = Math.max(0, total - miss);
+  let isT = false; try { isT = localStorage.getItem('yariki_teacher_ok') === '1'; } catch(e) {}
+  const me = currentStudent && (t.list || []).find(m => String(m.id) === String(currentStudent.id));
+  el.style.cssText = 'margin:0 0 10px;padding:9px 12px;border-radius:8px;text-align:center;font-size:12px;line-height:1.6;' +
+    (miss ? 'background:linear-gradient(135deg,rgba(120,40,200,.25),rgba(40,90,200,.18));border:1px solid #b46bff;color:#f3e6ff' : 'background:rgba(255,215,0,.12);border:1px solid var(--gold);color:var(--gold)');
+  el.innerHTML = miss
+    ? `🤝 <b>みんなの結界</b>　<b style="font-size:15px">${ok} / ${total}人</b> がそろった<br>全員が今月 <b>${need.toLocaleString()}ダメージ</b> を与えるまで、大魔王は倒れない！<br><span style="opacity:.85">やりきリストの習慣でもマル単でもOK</span>`
+      + (me ? `<br><b style="color:#ffd76b">きみはあと ${Math.max(1, need - (Number(me.dmg) || 0)).toLocaleString()} ダメージで、結界がひとつ割れる！</b>` : '')
+      + (isT ? `<br><span style="opacity:.8">👨‍🏫 ${(t.list || []).map(m => esc(m.name) + `(${Number(m.dmg).toLocaleString()})`).join('・')}</span>` : '')
+    : '✨ 全員の力がそろった！結界が消えた。大魔王を倒せるぞ！';
+}
+function applyTeam(hpRes){
+  if (!hpRes || !hpRes.ok || !hpRes.team) return;
+  const was = BOSS_DATA.team ? shieldClean(BOSS_DATA.team).missing : null;
+  BOSS_DATA.team = hpRes.team; try { renderFinalShield(); } catch(e) {}
+  const now = shieldClean(hpRes.team).missing;
+  if (was && now < was) setTimeout(() => showToast(now ? `🤝 結界がひとつ割れた！のこり ${now}人` : '✨ 全員の力がそろった！結界が消えた！', 4500), 2500);
+  else if (now && Number(hpRes.currentHp) <= Number(hpRes.team.floor)) setTimeout(() => showToast(`🤝 みんなの結界でとめられた！あと${now}人の力が必要だ`, 4000), 2500);
+}
 function renderFinalShield(){
   const el = document.getElementById('final-shield'); if (!el) return;
   if (isKimatsu()) { renderKimatsuSeals(el); return; }
+  if (BOSS_DATA && BOSS_DATA.team && BOSS_DATA.type !== 'boss_final') { renderTeamShield(el); return; }
   const sh = BOSS_DATA && BOSS_DATA.type === 'boss_final' ? shieldClean(BOSS_DATA.shield) : null;
   if (!sh) { el.style.display = 'none'; return; }
   let isT = false; try { isT = localStorage.getItem('yariki_teacher_ok') === '1'; } catch(e) {}
