@@ -4730,7 +4730,7 @@ function mqStrike(o){
   const b = o.boss || {};
   const hp = Math.max(1, Number(b.hp) || 1), cur = Math.max(0, Math.min(hp, Number(b.cur != null ? b.cur : hp)));
   const after = Math.max(0, cur - (Number(o.dmg) || 0)), pct = v => (v/hp*100).toFixed(1) + '%';
-  o._before = pct(cur); o._after = pct(after); o._hpText = `HP ${after.toLocaleString()} / ${hp.toLocaleString()}`;
+  o._before = pct(cur); o._after = pct(after); o._hpText = 'HP ??? / ???';   // ボスの残りHPは見せない(ボス画面の「???」とそろえる)
   const art = b.imgUrl ? `<img src="${mqsEsc(b.imgUrl)}" alt="">` : (b.svgHtml || MQS_DEFAULT_BOSS);
   const magic = o.kind === 'magic', punch = o.kind === 'punch';
   const E = magic ? MQS_ELEMENTS[o.element] : null;
@@ -4757,7 +4757,7 @@ function mqStrike(o){
     <div class="mqs-boss" id="mqs-boss"><div class="bart whole">${art}</div><div class="bart half a">${art}</div><div class="bart half b">${art}</div></div>
     <div class="mqs-bname">${mqsEsc(b.name || '大魔王')}</div>
     <div class="mqs-hp" id="mqs-hp" style="${b.hp ? '' : 'visibility:hidden'}"><div class="mqs-hpbar"><div class="mqs-hpghost" id="mqs-ghost" style="width:${o._before}"></div><div class="mqs-hpfill" id="mqs-fill" style="width:${o._before}"></div><div class="mqs-hpcut" id="mqs-hpcut"></div></div>
-      <div class="mqs-hpnum" id="mqs-hpnum">HP ${cur.toLocaleString()} / ${hp.toLocaleString()}</div></div>
+      <div class="mqs-hpnum" id="mqs-hpnum">HP ??? / ???</div></div>
     <div class="mqs-word" id="mqs-word"></div>
     <div class="mqs-crit" id="mqs-crit">${o.crit ? (magic ? '✦ 大マルナ ✦' : '✦ CRITICAL ✦') : ''}</div>
     <div class="mqs-dmg ${o.crit ? 'crit' : ''}" id="mqs-dmg">${digits}<i>ダメージ</i></div>
