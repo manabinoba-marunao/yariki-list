@@ -593,7 +593,20 @@ td.td-name { padding-left: 16px; text-align: left; }
 .pm.st-reindeer .pm-body, .pm.st-basket .pm-body { background:radial-gradient(circle,#5a3a1a,#1c1c38); }
 .pm.st-coal .pm-body { background:radial-gradient(circle,#4a4a4a,#0c0c0c); }
 .pm.st-reindeer .pm-face, .pm.st-basket .pm-face, .pm.st-coal .pm-face { font-size:28px; }
-.pm.st-shades .pm-fx { top:34px; left:50%; transform:translateX(-50%); font-size:26px; z-index:2; }
+.pm.st-coal .pm-face .st-img { height:1.45em; }
+.pm-fx { z-index:4; }
+.pm.has-hat .pm-fx { margin-top:10px; }
+.pm-over { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); line-height:0; z-index:3; pointer-events:none; filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.pm.st-shades .pm-over { top:52%; }
+.pm.has-hat.st-shades .pm-over { top:60%; }
+.pm.st-shades .pm-medal, .pm.st-chain .pm-medal { top:36px; }
+.pm.st-flash .pm-body { background:radial-gradient(circle,#ffe3dc 0%,#ff5a4a 45%,#7a0b12 100%); border-color:#ffb3a8; }
+.pm.st-flash .pm-face, .pm.has-hat.st-flash .pm-face { font-size:31px; transform:none; position:relative; z-index:3; }
+.pm.has-hat.st-flash .pm-face { transform:translateY(5px); font-size:27px; }
+.pm-glare { position:absolute; inset:-17px; border-radius:50%; z-index:-1; pointer-events:none; background:repeating-conic-gradient(rgba(255,90,70,.95) 0 9deg,transparent 9deg 24deg); -webkit-mask:radial-gradient(circle,#000 45%,transparent 70%); mask:radial-gradient(circle,#000 45%,transparent 70%); animation:pm-glare 1.1s ease-in-out infinite; }
+@keyframes pm-glare { 0%,100% { opacity:.45; transform:scale(.88); } 50% { opacity:1; transform:scale(1.06); } }
+@media (prefers-reduced-motion:reduce) { .pm-glare { animation:none; } }
+.pm-stl { font-size:9.5px; color:#ff9db0; white-space:nowrap; margin:1px -8px 0; }
 .st-img { height:1.15em; width:auto; vertical-align:middle; }
 .pm.st-roast .pm-face .st-img, .pm.st-turkey .pm-face .st-img { height:1.3em; }
 @keyframes fx-turkey { 0%,100%{transform:rotate(-6deg)} 50%{transform:rotate(6deg)} }
@@ -2929,11 +2942,11 @@ const STATUS_DEFS = {
   turkey:  { icon:'🦃', img:'status/turkey.png', name:'ターキー',           short:'ダメージ0.8倍',          desc:'ターキーにされた！羽がじゃまでペンが持ちにくい。ダメージが0.8倍', mult:() => 0.8 },
   roast:   { icon:'🍗', img:'status/roast.png', name:'丸焼き',             short:'ダメージ半分',           desc:'こんがり丸焼きにされて力が出ない…。ダメージが半分', mult:() => 0.5 },
   // 師走の大魔王(ルドルフ)
-  flash:    { icon:'🔴', name:'目くらまし',       short:'ダメージ0.1倍', desc:'赤い鼻の光で目がくらんだ！ダメージが0.1倍', mult:() => 0.1 },
+  flash:    { icon:'😖', name:'目くらまし',       short:'ダメージ0.1倍', desc:'赤い鼻の光で目がくらんだ！ダメージが0.1倍', mult:() => 0.1 },
   shades:   { icon:'🕶️', name:'ロックなサングラス', short:'ダメージ0.2倍', desc:'サングラスをかけさせられて、前がよく見えない！ダメージが0.2倍', mult:() => 0.2 },
   reindeer: { icon:'🦌', name:'トナカイ',         short:'ダメージ1',     desc:'トナカイにされて、草を食べるのに夢中…。ダメージは1だけ', mult:() => 0 },
   // 覚醒した師走の大魔王(クランプス)
-  coal:     { icon:'⚫', name:'木炭',             short:'ダメージ0.1倍', desc:'木炭にされて、まっ黒こげ！ダメージが0.1倍', mult:() => 0.1 },
+  coal:     { icon:'⚫', img:'status/coal.svg', name:'木炭',             short:'ダメージ0.1倍', desc:'木炭にされて、まっ黒こげ！ダメージが0.1倍', mult:() => 0.1 },
   basket:   { icon:'🧺', name:'さらいカゴ',       short:'ダメージ1',     desc:'背中のカゴに入れられて、手が出せない！ダメージは1だけ', mult:() => 0 },
   chain:    { icon:'⛓️', name:'くさり',           short:'ダメージ0.3倍', desc:'くさりでしばられて動けない！ダメージが0.3倍', mult:() => 0.3 },
 };
@@ -3237,7 +3250,14 @@ function todayParty() {
   return Object.values(map).filter(m => !testers.has(String(m.id))).sort((a,b) => (b.hit+b.magic) - (a.hit+a.magic));
 }
 
-const FACE_ST_ALL = { pumpkin:'🎃', bat:'🦇', cat:'🐈‍⬛', ghost:'👻', turkey:'<img class="st-img" src="status/turkey.png" alt="ターキー">', roast:'<img class="st-img" src="status/roast.png" alt="丸焼き">', reindeer:'🦌', coal:'⚫', basket:'🧺' };
+const FACE_ST_ALL = { pumpkin:'🎃', bat:'🦇', cat:'🐈‍⬛', ghost:'👻', turkey:'<img class="st-img" src="status/turkey.png" alt="ターキー">', roast:'<img class="st-img" src="status/roast.png" alt="丸焼き">', reindeer:'🦌', coal:'<img class="st-img" src="status/coal.svg" alt="木炭">', basket:'🧺' };
+// かぶりものの上から重ねる絵(はちまきやフードをしていても、何をされたか見えるように)
+const PM_OVER = {
+  shades: '<svg viewBox="0 0 60 26" width="54" height="23"><path d="M1 5h58" stroke="#111" stroke-width="4"/><path d="M4 4h22v8c0 8-5 12-11 12S4 20 4 12zM34 4h22v8c0 8-5 12-11 12s-11-4-11-12z" fill="#0b0b12" stroke="#fff" stroke-width="1.6"/><path d="M26 8q4-4 8 0" fill="none" stroke="#111" stroke-width="3"/><path d="M8 8l7 0-5 8zM38 8l7 0-5 8z" fill="#8fd0ff" opacity=".75"/></svg>',
+  chain: '<svg viewBox="0 0 60 60" width="58" height="58"><g fill="none" stroke="#20202a" stroke-width="7" stroke-linecap="round"><path d="M3 16L57 46M3 46L57 16"/></g><g fill="none" stroke="#d5d8e4" stroke-width="4.4" stroke-dasharray="7 3.4" stroke-linecap="round"><path d="M3 16L57 46M3 46L57 16"/></g><rect x="22" y="25" width="16" height="13" rx="3" fill="#e0b030" stroke="#20202a" stroke-width="1.6"/><circle cx="30" cy="31.5" r="2.2" fill="#20202a"/></svg>',
+};
+// ふきだしのことば(何が起きているか、ひと目でわかるように)
+const PM_SAY = { flash:'まぶしい！', shades:'見えない！', reindeer:'草うまい…', coal:'まっ黒こげ！', basket:'出して〜！', chain:'動けない！' };
 function renderParty() {
   const box = document.getElementById('party'); if (!box) return;
   const list = todayParty();
@@ -3249,15 +3269,17 @@ function renderParty() {
     const sm = STATUS_MAP[p.id]; const def = sm && sm.status ? STATUS_DEFS[sm.status] : null;
     const total = p.hit + p.magic;
     const FACE_ST = FACE_ST_ALL;   // 変身系は顔そのものが変わる
-    const face = def && FACE_ST[sm.status] ? FACE_ST[sm.status] : esc(Array.from(name)[0] || '？');
-    const fx = def && !FACE_ST[sm.status] ? `<div class="pm-fx">${def.icon}</div>` : '';
+    const face = def && sm.status === 'flash' ? '😖' : def && FACE_ST[sm.status] ? FACE_ST[sm.status] : esc(Array.from(name)[0] || '？');
+    const over = def && PM_OVER[sm.status] ? `<span class="pm-over">${PM_OVER[sm.status]}</span>` : def && sm.status === 'flash' ? '<span class="pm-glare"></span>' : '';
+    const fx = def && !FACE_ST[sm.status] && !over ? `<div class="pm-fx">${def.icon}</div>` : '';
     const hat0 = typeof wornHat === 'function' ? wornHat(p.id) : null;
     const hat = hat0 && !(def && FACE_ST_ALL[sm.status]) ? hat0 : null;   // 変身中は、変身の顔を優先
     return `<button class="pm ${def ? 'st-' + sm.status : ''} ${p.id === myId ? 'me' : ''} ${hat ? 'has-hat' : ''}" onclick="openMember('${p.id}')">
-      ${def ? '<span class="pm-bubble">たすけて！</span>' : ''}${fx}
-      <div class="pm-body">${hat ? `<span class="pm-hat r${hat.rank}" title="${esc(hat.name)}">${hatSVG(hat)}</span>` : ''}<span class="pm-face">${face}</span><span class="pm-wpn ${w.cls}${w.svg ? ' wpn-' + w.svg : ''}">${weaponIcon(w, {held:true})}</span>${(typeof equippedBadges === 'function' && equippedBadges(p.id)[0]) ? `<span class="pm-medal">${medalSVG(equippedBadges(p.id)[0], 20)}</span>` : ''}</div>
+      ${def ? `<span class="pm-bubble">${PM_SAY[sm.status] || 'たすけて！'}</span>` : ''}${fx}
+      <div class="pm-body">${hat ? `<span class="pm-hat r${hat.rank}" title="${esc(hat.name)}">${hatSVG(hat)}</span>` : ''}<span class="pm-face">${face}</span>${over}<span class="pm-wpn ${w.cls}${w.svg ? ' wpn-' + w.svg : ''}">${weaponIcon(w, {held:true})}</span>${(typeof equippedBadges === 'function' && equippedBadges(p.id)[0]) ? `<span class="pm-medal">${medalSVG(equippedBadges(p.id)[0], 20)}</span>` : ''}</div>
       ${typeof roomTodayIds === 'function' && roomTodayIds().has(p.id) ? '<span class="pm-room" title="今日 自習室に来た">🚪</span>' : ''}
       <div class="pm-name">${esc(name)}</div>
+      ${def ? `<div class="pm-stl">${sm.status === 'shades' ? 'サングラス' : def.name}</div>` : ''}
       <div class="pm-dmg ${total ? '' : 'zero'}">${total ? total.toLocaleString() : '—'}</div>
     </button>`;
   }).join('');
