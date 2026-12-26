@@ -5057,6 +5057,15 @@ function mqStrike(o){
 .lap-log{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 6px}
 .lap-log span{font:700 11px var(--font);background:var(--accent-light);color:var(--accent);border-radius:999px;padding:2px 8px}
 .lap-log span.goal{background:#1c1a16;color:#ffd166}
+.sr .ctl button.lap-more{margin-left:auto;border:1.5px dashed var(--accent);color:var(--accent)}
+.sr .ctl button.lap-back,.tg-note .lap-back{font:700 11px var(--font);color:var(--ink2);background:none;border:none;text-decoration:underline;padding:4px;cursor:pointer}
+.kk-laps{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 6px}
+.kk-laps button{font:700 12px var(--font);padding:6px 12px;border-radius:999px;border:1.5px solid var(--border);background:#fff;color:var(--ink2);cursor:pointer}
+.kk-laps button[aria-pressed=true]{background:#1c1a16;border-color:#1c1a16;color:#ffd166}
+.kk-laps button.add{border-style:dashed;color:var(--accent)}
+.kk td button{position:relative}
+.kk td button .pv{position:absolute;right:3px;bottom:1px;font:700 9px var(--mono);color:var(--ink3)}
+.kk td button.on .pv{color:rgba(255,255,255,.85)}
 .subj-pick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
 .subj-pick label{display:flex;align-items:center;gap:4px;font:700 13px var(--font);border:1.5px solid var(--border);border-radius:999px;padding:5px 10px;cursor:pointer}
 .subj-pick label:has(input:checked){border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff)}
@@ -5859,8 +5868,9 @@ function sdApplyGoal(g){
     return '期末テスト';
   }
   const t = (SD.targets||[]).find(x=>x.id===k[1]); const it = t && (t.items||[]).find(x=>x.id===k[2]); if(!it) return '';
-  if(k[3] && it.goalLaps && Number(k[3].slice(1)) !== (it.lap||1)) return t.name;   // その周はもう終わっている
+  if(it.goalLaps && Number((k[3]||'L1').slice(1)) !== (it.lap||1)) return t.name;   // その周はもう終わっている
   it.done = Math.min(it.to, Math.max(it.done||0, g.to));
+  if(it.done>=it.to) it.doneAt = it.doneAt || sdToday();
   itemLapUp(it);
   return t.name;
 }
@@ -6034,8 +6044,8 @@ function subjRow(s, r, step){
   });
   // 塾ワーク(いつでも入れられる。三ノ門で仕上げ)
   if(j.from==null) html += `<div class="ctl juku-ctl">🏫 塾ワーク:<button class="set" onclick="sdOpenRange('${s}')">範囲を入れる</button></div>`;
-  else { const jn=j.to-j.from+1, jp=Math.min(1,Math.max(0,((j.done||0)-j.from+1)/jn)); html += `<div class="wk-name juku">🏫 ${esc_(j.name||'塾ワーク')} <span>p.${j.from}〜${j.to}</span>${step<2&&lap<3?' <span class="wk-later">三ノ門で仕上げ</span>':''}</div>${pbarP(jp)}
-    <div class="ctl">p.<input type="number" inputmode="numeric" value="${j.done>=j.from?j.done:''}" placeholder="${j.from}" onchange="sdSetJuku('${s}',this.value)"> まで終わった <button class="all" onclick="sdSetJuku('${s}',${j.to})">ぜんぶ終わった</button></div>`; }
+  else { const jn=j.to-j.from+1, jp=Math.min(1,Math.max(0,((j.done||0)-j.from+1)/jn)); html += `<div class="wk-name juku">🏫 ${esc_(j.name||'塾ワーク')} <span>p.${j.from}〜${j.to}</span>${step<2&&lap<3?' <span class="wk-later">三ノ門で仕上げ</span>':''}</div>${j.x&&jp>=1?'':`${pbarP(jp)}
+    <div class="ctl">p.<input type="number" inputmode="numeric" value="${j.done>=j.from?j.done:''}" placeholder="${j.from}" onchange="sdSetJuku('${s}',this.value)"> まで終わった <button class="all" onclick="sdSetJuku('${s}',${j.to})">ぜんぶ終わった</button></div>`}${jukuXHtml(s, j)}`; }
   return html + '</div>';
 }
 function sdCountdown(){
@@ -6062,6 +6072,29 @@ function sdSetPage(s, i, v, wi){
   w.laps[i] = isNaN(n) ? 0 : Math.min(w.to, Math.max(0, n));
   if(lapProg(r,i) >= 1) sdBadge(`${s} ワーク${i+1}周`);
   sdSave(); renderStudy();
+}
+/* 塾ワークの2周目から(希望制)。関門の判定・積み上げは1周目(j.done)のまま。j.x = {lap, done, log} */
+function sdJukuMore(s){
+  if(lockMsg()) return; const j = (SD.test.subj[s]||{}).juku; if(!j || j.x) return;
+  j.x = {lap:2, done:0, log:[]}; sdSave(); renderStudy(); showToast(`🔁 ${s} 塾ワーク 2周目スタート！`);
+}
+function sdJukuX(s, v){
+  if(lockMsg()) return; const j = (SD.test.subj[s]||{}).juku; if(!j || !j.x) return;
+  const n = parseInt(v,10); j.x.done = isNaN(n) ? 0 : Math.min(j.to, Math.max(0, n));
+  if(j.x.done>=j.to){ j.x.log.push({lap:j.x.lap, end:sdToday()}); showToast(`🔁 ${s} 塾ワーク ${j.x.lap}周目クリア！`); j.x.lap++; j.x.done = 0; }
+  sdSave(); renderStudy();
+}
+function sdJukuBack(s){
+  if(lockMsg()) return; const j = (SD.test.subj[s]||{}).juku; if(!j || !j.x) return;
+  if(j.x.lap<=2) delete j.x; else { j.x.log.pop(); j.x.lap--; j.x.done = j.to; }
+  sdSave(); renderStudy();
+}
+function jukuXHtml(s, j){
+  if((j.done||0) < j.to) return '';
+  if(!j.x) return `<div class="ctl">✅ 終わった！<button class="lap-more" onclick="sdJukuMore('${s}')">🔁 2周目に挑戦する</button></div>`;
+  const x = j.x, p = Math.min(1, Math.max(0, ((x.done||0)-j.from+1)/(j.to-j.from+1)));
+  return `<div class="lap-log"><span class="goal">1周目 ✅</span>${x.log.map(r=>`<span>${r.lap}周目 ✅${lapDay(r.end)}</span>`).join('')}</div>${pbarP(p)}
+    <div class="ctl">p.<input type="number" inputmode="numeric" value="${x.done>=j.from?x.done:''}" placeholder="${j.from}" onchange="sdJukuX('${s}',this.value)"> まで終わった <button class="all" onclick="sdJukuX('${s}',${j.to})">${x.lap}周目 ぜんぶ終わった</button>${(x.done||0)<j.from?`<button class="lap-back" onclick="sdJukuBack('${s}')">↩ ${x.lap-1}周目にもどす</button>`:''}</div>`;
 }
 function sdSetJuku(s, v){
   if(lockMsg()) return;
@@ -6132,7 +6165,7 @@ function sdSaveRange(){
   const r = {from:w0.from, to:w0.to, laps:lapsFor(w0,0), setAt: old.setAt || sdToday()};
   if(w0.name && w0.name!=='学校ワーク') r.wname = w0.name;
   if(rest.length) r.extra = rest.map((w,k)=>({name:w.name || `ワーク${k+2}`, from:w.from, to:w.to, laps:lapsFor(w,k+1)}));
-  if(RG.jfrom!=null && RG.jto!=null && RG.jto>=RG.jfrom) r.juku = {name: RG.jname, from: RG.jfrom, to: RG.jto, done: (old.juku&&old.juku.done)||0};
+  if(RG.jfrom!=null && RG.jto!=null && RG.jto>=RG.jfrom) r.juku = {name: RG.jname, from: RG.jfrom, to: RG.jto, done: (old.juku&&old.juku.done)||0, ...(old.juku&&old.juku.x?{x:old.juku.x}:{})};
   else if(RG.jfrom!=null || RG.jto!=null){ showToast('塾ワークのページを正しく入れてね'); return; }
   SD.test.subj[s] = r; RG = null; sdCloseModal(); sdSave(); renderStudy();
 }
@@ -6183,7 +6216,7 @@ function sdApplyRanges(map){
     if(w0.name && w0.name!=='学校ワーク') r.wname = w0.name;
     if(rest.length) r.extra = rest.map((w,k)=>({name:w.name || `ワーク${k+2}`, from:w.from, to:w.to, laps:lapsFor(w,k+1)}));
     const j = x.juku;
-    if(j && j.from!=null && j.to!=null && j.to>=j.from) r.juku = {name: j.name || (old.juku&&old.juku.name) || '塾ワーク', from:j.from, to:j.to, done:(old.juku&&old.juku.done)||0};
+    if(j && j.from!=null && j.to!=null && j.to>=j.from) r.juku = {name: j.name || (old.juku&&old.juku.name) || '塾ワーク', from:j.from, to:j.to, done:(old.juku&&old.juku.done)||0, ...(old.juku&&old.juku.x?{x:old.juku.x}:{})};
     else if(old.juku) r.juku = old.juku;
     SD.test.subj[s] = r; n++;
   });
@@ -6340,12 +6373,27 @@ function itemLapUp(it){
   const L = it.lap||1; it.lapLog = it.lapLog || []; it.lapLog.push({lap:L, end:sdToday()});
   it.lap = L+1; it.done = 0; return L;
 }
+/* 希望する子だけの「もう1周」。目標は達成(100%)のまま、2周目・3周目を足して記録できる */
+function lapDay(d){ return d ? ' '+sdLabel(d) : ''; }
+function sdMoreLap(tid, iid){
+  const t = (SD.targets||[]).find(x=>x.id===tid), it = t && t.items.find(x=>x.id===iid); if(!it || it.goalLaps) return;
+  it.goalLaps = 1; it.lap = 2; it.lapLog = [{lap:1, end:it.doneAt||null}]; it.done = 0;
+  sdSave(); renderStudy(); showToast(`🔁 ${it.mat} 2周目スタート！`);
+}
+/* まちがえて次の周に進んだとき、1つ前の周の「ぜんぶ終わった」にもどす */
+function sdLapBack(tid, iid){
+  const t = (SD.targets||[]).find(x=>x.id===tid), it = t && t.items.find(x=>x.id===iid); if(!it || !it.goalLaps || (it.lap||1)<2 || (it.done||0)>=it.from) return;
+  const last = (it.lapLog||[]).pop();
+  it.lap--; it.done = it.to;
+  if(it.goalLaps===1 && it.lap===1 && t.kind!=='英単語'){ it.doneAt = last ? last.end : null; delete it.goalLaps; delete it.lap; delete it.lapLog; }
+  sdSave(); renderStudy();
+}
 function unitWord(u){ return !u||u==='p' ? 'ページ' : u==='番' ? '語' : u; }
 function itemDue(t, it){ return it.due || t.date || null; }
 /* この教材を期限までに終わらせるには、1日どれくらい？ */
 function itemPaceHtml(t, it){
   const due = itemDue(t, it), x = itemProg(it), rest = x.n - x.d, w = unitWord(it.unit);
-  if(rest<=0) return it.goalLaps ? `<div class="it-pace ok">🐉 目標の${it.goalLaps}周たっせい！ このまま何周でも記録できます</div>` : '';
+  if(rest<=0) return it.goalLaps ? `<div class="it-pace ok">🐉 ${it.goalLaps>1?`目標の${it.goalLaps}周たっせい！`:'目標たっせい！'} このまま何周でも記録できます</div>` : '';
   if(!due) return `<div class="it-pace">⏰ 期限が決まっていません(「変更」から決めよう)</div>`;
   const left = sdDiff(due, sdToday()), lapTxt = it.goalLaps ? `(${it.goalLaps}周まで)` : '';
   if(left<0) return `<div class="it-pace over">⛔ 期限(${sdLabel(due)})をすぎた。のこり <b>${rest}</b> ${w}${lapTxt}</div>`;
@@ -6372,12 +6420,12 @@ function targetBody(t){
       <div class="cz-m">のこり <b>${rest}</b> / ${n}${pace?`　1日 <b>${pace}</b> ずつで間に合う`:''}</div></div>`;
   if(!t.date && items.length) box += `<div class="cz yellow" style="padding:8px 12px"><b style="font-size:13px;font-family:var(--font)">⏰ 期限を決めよう</b>　下の「この目標(名前・日にち)を直す」から</div>`;
   const rows = items.map(it=>{ const x = itemProg(it), u = it.unit||'p', L = it.lap||1, lp = !!it.goalLaps;
-    const log = lp && (it.lapLog||[]).length ? `<div class="lap-log">${it.lapLog.map(r=>`<span class="${r.lap===it.goalLaps?'goal':''}">${r.lap}周目 ✅ ${sdLabel(r.end)}</span>`).join('')}</div>` : '';
-    return `<div class="sr"><div class="h">${esc_(it.subj)}<span class="lap ${x.p>=1?'done':''}">${esc_(it.mat)}</span>${lp?`<span class="lap ${L>it.goalLaps?'done':'l1'}">${L}周目<small>/${it.goalLaps}</small></span>`:''}<span class="rg">${goalRange(it)} <button class="set" onclick="sdOpenItem('${t.id}','${it.id}')">変更</button></span></div>
+    const log = lp && (it.lapLog||[]).length ? `<div class="lap-log">${it.lapLog.map(r=>`<span class="${r.lap===it.goalLaps?'goal':''}">${r.lap}周目 ✅${lapDay(r.end)}</span>`).join('')}</div>` : '';
+    return `<div class="sr"><div class="h">${esc_(it.subj)}<span class="lap ${x.p>=1?'done':''}">${esc_(it.mat)}</span>${lp?`<span class="lap ${L>it.goalLaps?'done':'l1'}">${L}周目${L>it.goalLaps?'':`<small>/${it.goalLaps}</small>`}</span>`:''}<span class="rg">${goalRange(it)} <button class="set" onclick="sdOpenItem('${t.id}','${it.id}')">変更</button></span></div>
       ${log}
       ${pbarP(lp ? x.cur : x.p)}
       ${itemPaceHtml(t, it)}
-      ${(lp || x.p<1)?`<div class="ctl">${u==='p'?'p.':''}<input type="number" inputmode="numeric" value="${(it.done||0)>=it.from?it.done:''}" placeholder="${it.from}" onchange="sdSetItem('${t.id}','${it.id}',this.value)"> ${u==='p'?'':u}まで終わった　<button class="all" onclick="sdSetItem('${t.id}','${it.id}',${it.to})">${lp?`${L}周目 ぜんぶ終わった`:'ぜんぶ終わった'}</button></div>`:'<div class="ctl">✅ 終わった！</div>'}</div>`; }).join('');
+      ${(lp || x.p<1)?`<div class="ctl">${u==='p'?'p.':''}<input type="number" inputmode="numeric" value="${(it.done||0)>=it.from?it.done:''}" placeholder="${it.from}" onchange="sdSetItem('${t.id}','${it.id}',this.value)"> ${u==='p'?'':u}まで終わった　<button class="all" onclick="sdSetItem('${t.id}','${it.id}',${it.to})">${lp?`${L}周目 ぜんぶ終わった`:'ぜんぶ終わった'}</button>${lp&&L>1&&(it.done||0)<it.from?`<button class="lap-back" onclick="sdLapBack('${t.id}','${it.id}')">↩ ${L-1}周目にもどす</button>`:''}</div>`:`<div class="ctl">✅ 終わった！<button class="lap-more" onclick="sdMoreLap('${t.id}','${it.id}')">🔁 ${t.kind==='読書'?'もう1回読む':'2周目に挑戦する'}</button></div>`}</div>`; }).join('');
   return `${title}${box}${rows}
     <button class="sv-add" onclick="sdOpenItem('${t.id}')">＋ ${t.kind==='読書'?'本':t.kind==='英単語'?'単語帳':'教材と範囲'}を足す</button>
     <div style="text-align:right;margin-top:8px"><button style="font:700 12px var(--font);color:var(--accent);background:none;border:none;text-decoration:underline;cursor:pointer;padding:0" onclick="sdOpenTarget('${t.id}')">この目標(名前・日にち)を直す</button></div>`;
@@ -6393,34 +6441,53 @@ function kakoBody(t){
     <div class="tg-note">🎯 1マス = 1年度の1教科。解いて丸つけ・直しまでしたらタップ。点数も入れられます。</div>`;
   let box;
   if(!n) box = `<div class="cz yellow"><div class="cz-h">⚠ 年度と教科をえらぼう</div>下の「年度・教科をえらぶ」から決めてね。</div>`;
-  else if(rest<=0) box = `<div class="cz clear"><div class="cz-h">🐉 登竜成就！</div>えらんだ過去問をぜんぶ解ききった！ 2周目でまちがえた問題をつぶそう。</div>`;
+  else if(rest<=0) box = `<div class="cz clear"><div class="cz-h">🐉 登竜成就！</div>えらんだ過去問をぜんぶ解ききった！ もっとやりたい人は、下の「＋ ${(k.laps||1)+1}周目もやる」から。まちがえた問題をつぶそう。</div>`;
   else box = `<div class="cz ${left!=null&&left<0?'over':pace!=null&&pace>=10?'red':'green'}"><div class="cz-h">${left!=null?(left<0?'しめきりをすぎた':`しめきりまであと ${left} 日`):'しめきり未定'}</div>
       ${czBarP(n ? d/n : 0)}
       <div class="cz-m">のこり <b>${rest}</b> / ${n} 回${pace?`　1週間に <b>${pace}</b> 回ずつで間に合う`:''}</div></div>`;
-  const grid = n ? `<div class="kk-wrap"><table class="kk"><tr><th></th>${k.years.map(y=>`<th>${kakoLabel(y)}<small>${y}</small></th>`).join('')}</tr>
-    ${k.subs.map(s=>`<tr><th style="color:${SUBJ_COLOR[s]||'#333'}">${s}</th>${k.years.map(y=>{ const v = k.done[y+'|'+s], on = v!=null;
-      return `<td><button class="${on?'on':''}" style="--c:${SUBJ_COLOR[s]||'#2a6b4e'}" onclick="kakoTap('${t.id}',${y},'${s}')">${on?(typeof v==='number'?v:'✓'):''}</button></td>`; }).join('')}</tr>`).join('')}</table></div>` : '';
+  const L = kakoLap(k), D = kakoDone(k, L), P = L>1 ? kakoDone(k, L-1) : null, laps = k.laps||1;
+  let ln = 0; k.years.forEach(y=>k.subs.forEach(s=>{ if(D[y+'|'+s]!=null) ln++; }));
+  const tabs = n ? `<div class="kk-laps">${Array.from({length:laps},(_,i)=>i+1).map(i=>laps>1?`<button aria-pressed="${L===i}" onclick="kakoView('${t.id}',${i})">${i}周目</button>`:'').join('')}<button class="add" onclick="kakoMore('${t.id}')">＋ ${laps+1}周目もやる</button></div>
+    ${L>1?`<div class="tg-note">🔁 ${L}周目 <b>${ln}</b> / ${n} 回。やりたい年度・教科だけでOK。小さい数字は${L-1}周目の点数です。${L===laps&&!Object.keys(D).length?`<button class="lap-back" onclick="kakoLess('${t.id}')">↩ ${L}周目をやめる</button>`:''}</div>`:''}` : '';
+  const grid = n ? tabs + `<div class="kk-wrap"><table class="kk"><tr><th></th>${k.years.map(y=>`<th>${kakoLabel(y)}<small>${y}</small></th>`).join('')}</tr>
+    ${k.subs.map(s=>`<tr><th style="color:${SUBJ_COLOR[s]||'#333'}">${s}</th>${k.years.map(y=>{ const v = D[y+'|'+s], on = v!=null, pv = P && P[y+'|'+s];
+      return `<td><button class="${on?'on':''}" style="--c:${SUBJ_COLOR[s]||'#2a6b4e'}" onclick="kakoTap('${t.id}',${y},'${s}')">${on?(typeof v==='number'?v:'✓'):''}${typeof pv==='number'?`<small class="pv">${pv}</small>`:''}</button></td>`; }).join('')}</tr>`).join('')}</table></div>` : '';
   return `${title}${box}${grid}
     <button class="sv-add" onclick="sdOpenTarget('${t.id}')">年度・教科をえらぶ / しめきりを直す</button>`;
 }
+/* 過去問の周回:1周目は k.done、2周目からは k.more[周]。k.laps=いま何周目まで開いているか。目標の達成は1周目で決まり、2周目からは希望制 */
+function kakoLap(k){ return Math.min(k.view||1, k.laps||1); }
+function kakoDone(k, L){ if(L<=1) return k.done; k.more = k.more||{}; return k.more[L] || (k.more[L] = {}); }
+function kakoView(tid, L){ const t = (SD.targets||[]).find(x=>x.id===tid); if(!t||!t.kako) return; t.kako.view = L; sdSave(); renderStudy(); }
+function kakoMore(tid){
+  const t = (SD.targets||[]).find(x=>x.id===tid); if(!t||!t.kako) return; const k = t.kako;
+  k.laps = (k.laps||1)+1; k.view = k.laps; kakoDone(k, k.laps);
+  sdSave(); renderStudy(); showToast(`🔁 過去問 ${k.laps}周目スタート！`);
+}
+function kakoLess(tid){
+  const t = (SD.targets||[]).find(x=>x.id===tid); if(!t||!t.kako) return; const k = t.kako, L = k.laps||1;
+  if(L<2 || Object.keys(kakoDone(k,L)).length) return;
+  delete k.more[L]; k.laps = L-1; k.view = L-1; sdSave(); renderStudy();
+}
 function kakoTap(tid, y, s){
   const t = (SD.targets||[]).find(x=>x.id===tid); if(!t||!t.kako) return;
-  const key = y+'|'+s, v = t.kako.done[key];
+  const L = kakoLap(t.kako), D = kakoDone(t.kako, L), key = y+'|'+s, v = D[key], lt = L>1 ? ` ${L}周目` : '';
   if(v==null){
-    const a = prompt(`${kakoLong(y)} ${s}\n解き終わったら、点数を入れてね(わからなければ空のままOK)`, '');
+    const a = prompt(`${kakoLong(y)} ${s}${lt}\n解き終わったら、点数を入れてね(わからなければ空のままOK)`, '');
     if(a===null) return;
     const sc = parseInt(String(a).replace(/[０-９]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)), 10);
-    t.kako.done[key] = isNaN(sc) ? true : sc;   // 点数なしは true(=✓)
-    showToast(`🏅 ${kakoLabel(y)} ${s} クリア！`);
+    D[key] = isNaN(sc) ? true : sc;   // 点数なしは true(=✓)
+    showToast(`🏅 ${kakoLabel(y)} ${s}${lt} クリア！`);
   } else {
-    if(!confirm(`${kakoLong(y)} ${s} のチェックを外しますか？`)) return;
-    delete t.kako.done[key];
+    if(!confirm(`${kakoLong(y)} ${s}${lt} のチェックを外しますか？`)) return;
+    delete D[key];
   }
   sdSave(); renderStudy();
 }
 function sdSetItem(tid, iid, v){
   const t = (SD.targets||[]).find(x=>x.id===tid), it = t && t.items.find(x=>x.id===iid); if(!it) return;
   const n = parseInt(v,10); it.done = isNaN(n) ? 0 : Math.min(it.to, Math.max(0, n));
+  it.doneAt = it.done>=it.to ? sdToday() : null;
   const fin = itemLapUp(it);
   if(fin) showToast(fin===it.goalLaps ? `🐉 ${it.mat} 目標の${fin}周たっせい！` : `🔁 ${it.mat} ${fin}周目クリア！ ${fin+1}周目へ`);
   else if(it.done>=it.to) showToast(`🏅 ${it.subj} ${it.mat} クリア！`);
@@ -6495,7 +6562,7 @@ function sdSaveTarget(){
   let t;
   if(sdEditT){ t = SD.targets.find(x=>x.id===sdEditT); if(t) Object.assign(t, {kind, mode, name, date}); }
   else { const id = 'g'+Date.now().toString(36); t = {id, kind, mode, name, date, items:[]}; SD.targets.push(t); SD.gateTab = id; }
-  if(t && kako){ const old = t.kako || {done:{}}; t.kako = {years: TGF.years.slice(), subs: TGF.subs.slice(), done: old.done || {}}; }
+  if(t && kako){ const old = t.kako || {done:{}}; t.kako = Object.assign({}, old, {years: TGF.years.slice(), subs: TGF.subs.slice(), done: old.done || {}}); }
   TGF = null; sdCloseModal(); sdSave(); renderStudy();
 }
 function sdDelTarget(){
@@ -6516,10 +6583,10 @@ function sdOpenItem(tid, iid){
       <label>単位<select id="ti-unit">${units.map(([v,l])=>`<option value="${v}" ${it&&it.unit===v?'selected':''}>${l}</option>`).join('')}</select></label>
       <label class="full">${book?'本の名前':'教材'}<input id="ti-mat" list="ti-mats" placeholder="${book?'例:星の王子さま':'例:'+esc_(tgMats(t,st).slice(0,2).join(' / '))}" value="${it?esc_(it.mat):''}"><datalist id="ti-mats">${tgMats(t,st).map(m=>`<option value="${esc_(m)}">`).join('')}</datalist></label>
       <label class="full">どこからどこまで<span class="rng"><input id="ti-from" type="number" inputmode="numeric" value="${it?it.from:''}"><span>〜</span><input id="ti-to" type="number" inputmode="numeric" value="${it?it.to:''}"></span></label>
-      ${eitan||(it&&it.goalLaps)?`<label>何周する？<select id="ti-laps">${[1,2,3,4,5,6,7,8,10].map(n=>`<option value="${n}" ${G===n?'selected':''}>${n}周</option>`).join('')}</select></label>`:''}
-      <label ${eitan||(it&&it.goalLaps)?'':'class="full"'}>期限(いつまでに)<input id="ti-due" type="date" value="${it&&it.due?it.due:(t.date||'')}"></label>
-      <p class="sv-note full" style="margin:0">⏰ 期限を入れると「1日 何${eitan?'ページ(語)':'ページ'}やればいいか」が出ます。${eitan?'何周しても、1周ごとの記録が残ります。':''}</p>
-      ${it&&it.goalLaps&&((it.lapLog||[]).length||(it.lap||1)>1)?`<p class="sv-note full" style="margin:0">いま ${it.lap||1}周目(終わった周:${(it.lapLog||[]).map(r=>r.lap+'周目 '+sdLabel(r.end)).join('、')||'なし'})</p>`:''}
+      ${`<label>${book?'何回読む？':'何周する？'}<select id="ti-laps">${[1,2,3,4,5,6,7,8,10].map(n=>`<option value="${n}" ${G===n?'selected':''}>${n}${book?'回':'周'}</option>`).join('')}</select></label>`}
+      <label>期限(いつまでに)<input id="ti-due" type="date" value="${it&&it.due?it.due:(t.date||'')}"></label>
+      <p class="sv-note full" style="margin:0">⏰ 期限を入れると「1日 何${eitan?'ページ(語)':'ページ'}やればいいか」が出ます。${eitan?'何周しても、1周ごとの記録が残ります。':'2周・3周にすると、その周数ぶんで1日の量を計算します。'}</p>
+      ${it&&it.goalLaps&&((it.lapLog||[]).length||(it.lap||1)>1)?`<p class="sv-note full" style="margin:0">いま ${it.lap||1}周目(終わった周:${(it.lapLog||[]).map(r=>r.lap+'周目'+lapDay(r.end)).join('、')||'なし'})</p>`:''}
       <div class="full" style="display:flex;gap:8px;justify-content:space-between">
         ${it?`<button class="sv-btn ghost" onclick="sdDelItem()">消す</button>`:'<span></span>'}
         <span style="display:flex;gap:8px"><button class="sv-btn ghost" onclick="sdCloseModal()">やめる</button><button class="sv-btn" onclick="sdSaveItem()">保存</button></span></div>
@@ -6534,8 +6601,12 @@ function sdSaveItem(){
   const data = {subj:g('ti-subj'), unit:g('ti-unit'), mat:g('ti-mat')||(g('ti-subj')==='読書'?'本':t.kind==='英単語'?'単語帳':'教材'), from, to};
   const due = g('ti-due'); if(!due){ showToast('期限(いつまでに)を決めてね'); return; }
   data.due = due === t.date ? null : due;   // 目標の期限と同じなら、目標の期限についていく
-  const lapEl = document.getElementById('ti-laps'); if(lapEl){ const G = parseInt(lapEl.value,10)||1; data.goalLaps = G; }
-  if(sdEditI){ const it = t.items.find(x=>x.id===sdEditI); if(it){ Object.assign(it, data); if(it.goalLaps && !it.lap) it.lap = 1; } }
+  const lapEl = document.getElementById('ti-laps'); if(lapEl){ const G = parseInt(lapEl.value,10)||1, cur = sdEditI && t.items.find(x=>x.id===sdEditI);
+    // 1周だけの教材は、これまでどおり周回なし。もう2周目に入っている教材は、終わった周の記録を残す
+    if(G>1 || t.kind==='英単語' || (cur && cur.goalLaps && (cur.lap||1)>1)) data.goalLaps = G;
+    else if(cur && cur.goalLaps){ delete cur.goalLaps; delete cur.lap; delete cur.lapLog; } }
+  if(sdEditI){ const it = t.items.find(x=>x.id===sdEditI); if(it){ Object.assign(it, data); if(it.goalLaps && !it.lap){ it.lap = 1;
+      if((it.done||0)>=it.to){ it.lapLog = [{lap:1, end:it.doneAt||null}]; it.lap = 2; it.done = 0; } } } }   // もう終わっていた教材は、1周目クリアとして2周目から
   else t.items.push(Object.assign({id:'i'+Date.now().toString(36), done:0}, data, data.goalLaps?{lap:1, lapLog:[]}:{}));
   sdCloseModal(); sdSave(); renderStudy();
 }
@@ -6891,10 +6962,12 @@ function rvTeacher(id){
   document.getElementById('sv-modal').classList.add('on');
   const b = document.getElementById('sv-modal-body'); if(b) b.scrollTop = 0;
 }
+/* いま何周目に入っているか(いちばん進んでいる教材) */
+function tgLapMax(t){ return isKako(t) ? ((t.kako||{}).laps||1) : Math.max(1, ...(t.items||[]).map(it=>it.goalLaps ? (it.lap||1) : 1)); }
 function tgSummary(d){
   const ts = (d.targets||[]); if(!ts.length) return '';
   return `<div class="sd-tg">${ts.map(t=>{ const x = tgProg(t), p = x.n ? Math.round(x.d/x.n*100) : 0;
-    return `<div><span>${tgIcon(t)} ${esc_(t.name)}</span><i class="bar"><i style="width:${p}%;background:#2a6b4e"></i></i><span class="n">${x.n?`${x.d}/${x.n}${tgUnit(t)}`:'範囲なし'}${t.date?` ・${sdLabel(t.date)}`:''}</span></div>`; }).join('')}</div>`;
+    return `<div><span>${tgIcon(t)} ${esc_(t.name)}</span><i class="bar"><i style="width:${p}%;background:#2a6b4e"></i></i><span class="n">${x.n?`${x.d}/${x.n}${tgUnit(t)}`:'範囲なし'}${tgLapMax(t)>1?` ・🔁${tgLapMax(t)}周目`:''}${t.date?` ・${sdLabel(t.date)}`:''}</span></div>`; }).join('')}</div>`;
 }
 function roomBlock(){
   if(!VISITS) return `<div class="room"><b>🚪 自習室</b><span class="sv-note">来室記録を読み込めませんでした(自習室アプリの更新が必要かも)</span></div>`;
