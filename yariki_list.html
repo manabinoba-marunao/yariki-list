@@ -5059,6 +5059,47 @@ function mqStrike(o){
 .lap-log span.goal{background:#1c1a16;color:#ffd166}
 .sr .ctl button.lap-more{margin-left:auto;border:1.5px dashed var(--accent);color:var(--accent)}
 .sr .ctl button.lap-back,.tg-note .lap-back{font:700 11px var(--font);color:var(--ink2);background:none;border:none;text-decoration:underline;padding:4px;cursor:pointer}
+.ryu{margin:6px 0 4px}
+.ryu-fall{position:relative;height:46px;border-radius:10px;overflow:hidden;background:linear-gradient(90deg,#dcefff,#b9dcf7 55%,#8fc3ee);border:1px solid #a9d0ee}
+.ryu-fall .w{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.55) 0 3px,rgba(60,140,210,.28) 3px 14px);background-size:200% 100%;animation:ryuflow 5s linear infinite}
+.ryu-fall .g{position:absolute;top:0;bottom:0;border-left:2px dashed rgba(20,70,120,.35)}
+.ryu-fall .c{position:absolute;top:2px;height:42px;width:auto;filter:drop-shadow(0 1px 2px rgba(0,30,60,.35))}
+.ryu.top .ryu-fall{background:linear-gradient(90deg,#1b2a4a,#3a2f66 60%,#c99a2e);border-color:#c99a2e}
+.ryu.top .ryu-fall .w{opacity:.25}
+.ryu-t{font-size:12px;font-weight:700;color:var(--ink2);margin-top:3px}
+.ryu-t b{color:#1f5f99;font-weight:900}
+.ryu.top .ryu-t b{color:#a06a00}
+@keyframes ryuflow{to{background-position:-200% 0}}
+.ryu-hall{background:linear-gradient(180deg,#14213d,#1d3557);color:#fff;border-radius:12px;padding:10px 10px 8px;margin:0 0 12px}
+.rh-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:12px;margin-bottom:6px}
+.rh-h>b{font-size:14px;font-weight:900}.rh-h span b{color:#ffd166}
+.rh-l{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;text-align:center}
+.rh-l img{width:100%;height:44px;object-fit:contain;display:block;filter:brightness(0) invert(1);opacity:.22}
+.rh-l .on img{filter:none;opacity:1}
+.rh-l small{display:block;font-size:11px;font-weight:900;opacity:.75}.rh-l .on small{opacity:1}
+.rh-l em{display:block;font:700 10px var(--font);opacity:.7}.rh-l .on em{color:#ffd166;opacity:1;font-size:12px}
+.gates .koi img{height:26px;width:auto;display:block}
+.gates .dragon img{height:34px;width:auto;display:block;margin:0 auto}
+.kk-ex{display:flex;gap:8px;margin-bottom:4px}.kk-ex label{flex:1}
+#ryu-show{position:fixed;inset:0;z-index:99990;background:linear-gradient(180deg,#0b1430,#173a63 60%,#0e2342);overflow:hidden;color:#fff;cursor:pointer}
+#ryu-show .rs-fall{position:absolute;top:-10%;bottom:-10%;left:50%;width:min(62vw,340px);transform:translateX(-50%);background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.28) 45%,rgba(255,255,255,0)) 0 0/100% 260px,repeating-linear-gradient(90deg,rgba(255,255,255,.42) 0 5px,rgba(120,190,240,.30) 5px 17px,rgba(255,255,255,.2) 17px 21px,rgba(70,140,205,.35) 21px 38px);filter:blur(2.5px);-webkit-mask:linear-gradient(90deg,transparent,#000 14% 86%,transparent);mask:linear-gradient(90deg,transparent,#000 14% 86%,transparent);animation:rsfall .8s linear infinite}
+@keyframes rsfall{from{background-position:0 0,0 0}to{background-position:0 260px,0 0}}
+#ryu-show .rs-k{position:absolute;left:50%;width:min(34vw,170px);opacity:0}
+#ryu-show .k0{animation:rsk0 1.3s ease-in both}
+#ryu-show .k2{animation:rsk2 1.1s 1.2s ease-in both}
+@keyframes rsk0{0%{top:100%;opacity:1;transform:translateX(-50%) rotate(-8deg)}90%{opacity:1}100%{top:50%;opacity:0;transform:translateX(-50%) rotate(6deg)}}
+@keyframes rsk2{0%{top:50%;opacity:0;transform:translateX(-50%)}15%{opacity:1}92%{opacity:1}100%{top:14%;opacity:0;transform:translateX(-50%) scale(1.15)}}
+#ryu-show .rs-flash{position:absolute;inset:0;background:#fff;opacity:0;animation:rsfl .9s 2.15s ease-out both}
+@keyframes rsfl{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
+#ryu-show .rs-d{position:absolute;left:50%;top:9%;width:min(82vw,440px);max-height:58vh;object-fit:contain;transform:translateX(-50%);opacity:0;filter:drop-shadow(0 0 22px rgba(255,214,110,.65));animation:rsd .8s 2.35s cubic-bezier(.2,1.4,.4,1) both,rsfloat 3.4s 3.2s ease-in-out infinite}
+@keyframes rsd{from{opacity:0;transform:translateX(-50%) translateY(120px) scale(.4)}to{opacity:1;transform:translateX(-50%)}}
+@keyframes rsfloat{50%{transform:translateX(-50%) translateY(-10px)}}
+#ryu-show .rs-t{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 34px;text-align:center;background:linear-gradient(180deg,transparent,rgba(5,12,32,.88) 35%);animation:rst .5s 2.7s both}
+@keyframes rst{from{opacity:0}to{opacity:1}}
+#ryu-show .rs-t b{font:900 50px var(--font);color:#ffd166;letter-spacing:.1em;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+#ryu-show .rs-t p{font-size:16px;font-weight:700;line-height:1.7;margin:4px 0 14px}#ryu-show .rs-t strong{font-size:22px;color:#ffd166}
+#ryu-show button{font:900 15px var(--font);padding:10px 30px;border-radius:999px;border:2px solid #ffd166;background:transparent;color:#ffd166;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.ryu-fall .w,#ryu-show *{animation:none!important}#ryu-show .rs-d{opacity:1}}
 .kk-laps{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 6px}
 .kk-laps button{font:700 12px var(--font);padding:6px 12px;border-radius:999px;border:1.5px solid var(--border);background:#fff;color:var(--ink2);cursor:pointer}
 .kk-laps button[aria-pressed=true]{background:#1c1a16;border-color:#1c1a16;color:#ffd166}
@@ -5422,6 +5463,8 @@ function renderStudy(){
   if(!st){ root.innerHTML = '<div class="sv-login"><p>学習管理を使うには、<br>まず「🎒 生徒」でログインしてね。</p><button class="sv-btn" onclick="showView(\'student\', document.querySelector(\'.top-nav .nav-btn\'))">ログインする</button></div>'; return; }
   if(sdSid!==st.id){ sdOpen(st); return; }
   if(sdAutoArchive(st)) sdSave();
+  // 塾のデータと合わせたあと(または本人が操作したあと)だけ。古い端末のデータで上書きしないため
+  if(sdSyncState!=='local' || sdDirty){ const add = ryuSync(); if(add){ sdSave(); ryuShow(add); } }
   root.innerHTML = `
     <div class="sv-head"><h2>📚 学習管理</h2><span class="who">${esc_(st.name)}(${esc_(st.grade||'')})</span><span class="sv-sync" id="sv-sync">${sdSyncLabel()}</span></div>
     <div class="sv-tabs"><button aria-pressed="${sdPane!=='review'}" onclick="sdPane='main';renderStudy();scrollTo(0,0)">⏱ 学習管理</button><button aria-pressed="${sdPane==='review'}" onclick="sdPane='review';renderStudy();scrollTo(0,0)">📊 ふりかえり</button></div>
@@ -6003,7 +6046,7 @@ function testCard(st){
   else box = `<div class="cz clear"><div class="cz-h">⛩ 一ノ門 突破！</div>テストまであと <b>${Math.max(0,toTest)}</b> 日。${step===1?'二ノ門:ワークを3周して完璧に。':'三ノ門:塾ワークで仕上げよう。'}</div>`;
   return `<div class="sv-card gate">${title}${head}
     ${locked?'':rangeHelpBar(st)}
-    <div class="gates">${GATES.map((g,i)=>`<div class="${step>i?'ok':step===i?'now':''}">${step===i?'<span class="koi">🐟</span>':step>i?'<span class="koi">⛩</span>':''}${g}${setRows.length?`<small class="gc">${gc[i]}/${setRows.length}教科</small>`:''}</div>`).join('')}<div class="${step===3?'ok dragon':''}">${step===3?'🐉':'竜'}</div></div>
+    <div class="gates">${GATES.map((g,i)=>`<div class="${step>i?'ok':step===i?'now':''}">${step===i?`<span class="koi">${ryuImg('koi'+i)}</span>`:step>i?'<span class="koi">⛩</span>':''}${g}${setRows.length?`<small class="gc">${gc[i]}/${setRows.length}教科</small>`:''}</div>`).join('')}<div class="${step===3?'ok dragon':''}">${step===3?ryuImg('ryu_ao'):'龍'}</div></div>
     ${box}
     ${gs&&gs.n?`<div class="gate-team">一ノ門 突破:<b>${gs.cleared}</b> / ${gs.n} 名${gs.cleared<gs.n?'　まだの人は急げ！':'　全員突破！'}</div>`:''}
     ${locked ? rows.filter(x=>x.r.from!=null).map(({s,r})=>subjRowLocked(s,r)).join('') : rows.map(({s,r})=>subjRow(s,r,step)).join('')}
@@ -6042,6 +6085,8 @@ function subjRow(s, r, step){
     ${pbarP(pr, lap===0?'l1':'', mark)}
     ${pr>=1&&ws.length>1?'':`<div class="ctl">p.<input type="number" inputmode="numeric" value="${p>=w.from?p:''}" placeholder="${w.from}" onchange="sdSetPage(${wk}this.value,${w.wi})"> まで終わった　<button class="all" onclick="sdSetPage(${wk}${w.to},${w.wi})">${lap+1}周目ぜんぶ終わった</button></div>`}`;
   });
+  html += ryuRiver(workClimb(r), s);
+  if(lap>=3) html += workXHtml(s, r);
   // 塾ワーク(いつでも入れられる。三ノ門で仕上げ)
   if(j.from==null) html += `<div class="ctl juku-ctl">🏫 塾ワーク:<button class="set" onclick="sdOpenRange('${s}')">範囲を入れる</button></div>`;
   else { const jn=j.to-j.from+1, jp=Math.min(1,Math.max(0,((j.done||0)-j.from+1)/jn)); html += `<div class="wk-name juku">🏫 ${esc_(j.name||'塾ワーク')} <span>p.${j.from}〜${j.to}</span>${step<2&&lap<3?' <span class="wk-later">三ノ門で仕上げ</span>':''}</div>${j.x&&jp>=1?'':`${pbarP(jp)}
@@ -6091,9 +6136,9 @@ function sdJukuBack(s){
 }
 function jukuXHtml(s, j){
   if((j.done||0) < j.to) return '';
-  if(!j.x) return `<div class="ctl">✅ 終わった！<button class="lap-more" onclick="sdJukuMore('${s}')">🔁 2周目に挑戦する</button></div>`;
+  if(!j.x) return `<div class="ctl">✅ 終わった！<button class="lap-more" onclick="sdJukuMore('${s}')">🌊 登竜チャレンジ:2周目へ</button></div>`;
   const x = j.x, p = Math.min(1, Math.max(0, ((x.done||0)-j.from+1)/(j.to-j.from+1)));
-  return `<div class="lap-log"><span class="goal">1周目 ✅</span>${x.log.map(r=>`<span>${r.lap}周目 ✅${lapDay(r.end)}</span>`).join('')}</div>${pbarP(p)}
+  return `<div class="lap-log"><span class="goal">1周目 ✅</span>${x.log.map(r=>`<span>${r.lap}周目 ✅${lapDay(r.end)}</span>`).join('')}</div>${ryuRiver(jukuClimb(j), s)}${pbarP(p)}
     <div class="ctl">p.<input type="number" inputmode="numeric" value="${x.done>=j.from?x.done:''}" placeholder="${j.from}" onchange="sdJukuX('${s}',this.value)"> まで終わった <button class="all" onclick="sdJukuX('${s}',${j.to})">${x.lap}周目 ぜんぶ終わった</button>${(x.done||0)<j.from?`<button class="lap-back" onclick="sdJukuBack('${s}')">↩ ${x.lap-1}周目にもどす</button>`:''}</div>`;
 }
 function sdSetJuku(s, v){
@@ -6162,7 +6207,7 @@ function sdSaveRange(){
   // 前に入れていた進み具合は、同じ名前(なければ同じ順番)のワークに引きつぐ
   const lapsFor = (w,k)=>{ const m = oldW.find(o=>o.name===(w.name||'学校ワーク')) || oldW[k]; return m ? m.laps.slice() : [0,0,0]; };
   const [w0, ...rest] = filled;
-  const r = {from:w0.from, to:w0.to, laps:lapsFor(w0,0), setAt: old.setAt || sdToday()};
+  const r = {from:w0.from, to:w0.to, laps:lapsFor(w0,0), setAt: old.setAt || sdToday(), ...(old.x?{x:old.x}:{})};
   if(w0.name && w0.name!=='学校ワーク') r.wname = w0.name;
   if(rest.length) r.extra = rest.map((w,k)=>({name:w.name || `ワーク${k+2}`, from:w.from, to:w.to, laps:lapsFor(w,k+1)}));
   if(RG.jfrom!=null && RG.jto!=null && RG.jto>=RG.jfrom) r.juku = {name: RG.jname, from: RG.jfrom, to: RG.jto, done: (old.juku&&old.juku.done)||0, ...(old.juku&&old.juku.x?{x:old.juku.x}:{})};
@@ -6212,7 +6257,7 @@ function sdApplyRanges(map){
     const old = SD.test.subj[s] || {}, oldW = works(old);
     const lapsFor = (w,k)=>{ const m = oldW.find(o=>o.name===(w.name||'学校ワーク')) || oldW[k]; return m ? m.laps.slice() : [0,0,0]; };
     const [w0, ...rest] = ws;
-    const r = {from:w0.from, to:w0.to, laps:lapsFor(w0,0), setAt: old.setAt || sdToday()};
+    const r = {from:w0.from, to:w0.to, laps:lapsFor(w0,0), setAt: old.setAt || sdToday(), ...(old.x?{x:old.x}:{})};
     if(w0.name && w0.name!=='学校ワーク') r.wname = w0.name;
     if(rest.length) r.extra = rest.map((w,k)=>({name:w.name || `ワーク${k+2}`, from:w.from, to:w.to, laps:lapsFor(w,k+1)}));
     const j = x.juku;
@@ -6309,6 +6354,88 @@ function sdUsePhoto(){
   sdCloseModal(); sdSave(); renderStudy(); showToast(n ? `⛩ ${n}教科の範囲を入れました！` : '入れる教科がありませんでした');
 }
 
+/* ---------- 登竜チャレンジ:鯉が滝をのぼって龍になる ----------
+   教材ごとに、1周・2周・3周とのぼり、3周で登龍。そのあとも希望すれば、3周ごとに何匹でも龍になれる。
+   龍の色は教科の五行:英語=木=青龍、理科=火=赤龍、社会=土=黄龍、数学=金=白龍、国語=水=黒龍。読書・過去問などは紫龍。
+   なった龍は SD.ryu に残す(目標を消しても、次の期末に進んでも消えない) */
+const RYU_LAPS = 3;
+const RYU = {ao:['青龍','英語'], aka:['赤龍','理科'], ki:['黄龍','社会'], shiro:['白龍','数学'], kuro:['黒龍','国語'], murasaki:['紫龍','読書など']};
+const RYU_SUBJ = {'英語':'ao','英検':'ao','数学':'shiro','算数':'shiro','数検':'shiro','国語':'kuro','現代文':'kuro','古文':'kuro','漢文':'kuro','漢検':'kuro',
+  '理科':'aka','物理':'aka','化学':'aka','生物':'aka','地学':'aka','社会':'ki','日本史':'ki','世界史':'ki','地理':'ki','公共':'ki','倫理':'ki','政治・経済':'ki'};
+function ryuC(subj){ return RYU_SUBJ[subj] || 'murasaki'; }
+function ryuImg(n, cls){ return `<img class="${cls||''}" src="toryu/${n}.webp" alt="">`; }
+/* 終わった周の数(fin)と、いまの周の進み具合(cur) */
+function itClimb(it){ const x = itemProg(it), f = x.cur>=1 ? 1 : 0; return {fin: (it.goalLaps ? (it.lap||1)-1 : 0) + f, cur: f ? 0 : x.cur}; }
+function kakoClimb(k){
+  const n = k.years.length*k.subs.length; if(!n) return {fin:0, cur:0};
+  for(let L=1;;L++){ const D = L===1 ? (k.done||{}) : ((k.more||{})[L]||{}); let c = 0;
+    k.years.forEach(y=>k.subs.forEach(s=>{ if(D[y+'|'+s]!=null) c++; }));
+    if(c<n) return {fin:L-1, cur:c/n}; }
+}
+function bookClimb(t){ let fin = 0, cur = 0; (t.items||[]).forEach(it=>{ const c = itClimb(it); fin += c.fin; cur = Math.max(cur, c.cur); }); return {fin, cur}; }
+function workClimb(r){ const l = curLap(r); return l>=3 ? {fin: 3 + ((r.x&&r.x.log)||[]).length, cur:0} : {fin:l, cur:lapProg(r,l)}; }
+function jukuClimb(j){ const p = (d)=>Math.min(1, Math.max(0, ((d||0)-j.from+1)/(j.to-j.from+1)));
+  return (j.done||0)<j.to ? {fin:0, cur:p(j.done)} : {fin: 1 + (j.x ? j.x.lap-2 : 0), cur: j.x ? p(j.x.done)%1 : 0}; }
+function ryuClimbers(d){
+  const out = [];
+  (d.targets||[]).forEach(t=>{
+    if(isKako(t)){ if(t.kako) out.push({k:`tg:${t.id}`, s:kakoSubj(t), m:t.name, ...kakoClimb(t.kako)}); }
+    else if(t.kind==='読書'){ if((t.items||[]).length) out.push({k:`tg:${t.id}`, s:'読書', m:t.name, ...bookClimb(t)}); }
+    else (t.items||[]).forEach(it=>out.push({k:`tg:${t.id}:${it.id}`, s:it.subj, m:it.mat, ...itClimb(it)}));
+  });
+  Object.entries((d.test||{}).subj||{}).forEach(([s,r])=>{ if(!r || r.from==null) return;
+    out.push({k:`term:${s}:${r.setAt||''}`, s, m:'学校ワーク', ...workClimb(r)});
+    if(r.juku && r.juku.from!=null) out.push({k:`term:${s}:${r.setAt||''}:j`, s, m:r.juku.name||'塾ワーク', ...jukuClimb(r.juku)}); });
+  return out;
+}
+/* 龍の記録を、いまの周の数に合わせる(押しまちがいを戻したら、その龍も戻る)。新しくなった龍を返す */
+function ryuSync(){
+  const old = SD.ryu || [], add = []; let list = old.slice();
+  ryuClimbers(SD).forEach(c=>{ const n = Math.floor(c.fin/RYU_LAPS), pre = c.k+'#';
+    list = list.filter(x=>!(x.k.startsWith(pre) && Number(x.k.slice(pre.length))>n));
+    for(let i=1;i<=n;i++) if(!list.some(x=>x.k===pre+i)){ const x = {k:pre+i, c:ryuC(c.s), m:(c.s===c.m?'':c.s+' ')+c.m, d:sdToday()}; list.push(x); add.push(x); } });
+  if(!add.length && list.length===old.length) return null;
+  SD.ryu = list; return add;
+}
+/* 滝のぼりの絵。0周=鯉、1周=強い鯉、2周=半分龍、3周=龍 */
+function ryuRiver(c, subj, unit){
+  const u = unit||'周', col = ryuC(subj), n = Math.floor(c.fin/RYU_LAPS), st = c.fin%RYU_LAPS, top = n>0 && st===0 && !(c.cur>0);
+  const p = top ? 1 : (st+Math.min(1,c.cur))/RYU_LAPS, left = RYU_LAPS-st;
+  const msg = top ? `<b>${RYU[col][0]}になった！</b>${n>1?`(${n}匹目)`:''} もっとのぼれば、${n+1}匹目の龍へ`
+    : `${n?`🐉×${n} `:''}あと<b>${left}${u}</b>で${n?`${n+1}匹目の`:''}<b>${RYU[col][0]}</b>`;
+  return `<div class="ryu ${top?'top':''}"><div class="ryu-fall"><i class="w" style="width:${Math.round(p*100)}%"></i>${[1,2].map(i=>`<i class="g" style="left:${i/3*100}%"></i>`).join('')}
+    ${ryuImg(top?'ryu_'+col:'koi'+st, 'c')}</div><div class="ryu-t">${msg}</div></div>`.replace('class="c"', `class="c" style="left:${(p*100).toFixed(1)}%;transform:translateX(-${(p*100).toFixed(1)}%)"`);
+}
+/* 龍の間:これまでになった龍 */
+function ryuHall(d){
+  const L = d.ryu||[], cnt = c=>L.filter(x=>x.c===c).length;
+  const five = ['ao','aka','ki','shiro','kuro'], got = five.filter(cnt).length;
+  return `<div class="ryu-hall"><div class="rh-h"><b>🐉 龍の間</b><span>${L.length?`なった龍 <b>${L.length}</b> 匹${got===5?' ・ 五龍そろった！':` ・ 五龍 ${got}/5`}`:'同じ教材を3周すると、鯉が龍になる'}</span></div>
+    <div class="rh-l">${Object.keys(RYU).map(c=>`<div class="${cnt(c)?'on':''}">${ryuImg('ryu_'+c)}<small>${RYU[c][0]}</small><em>${cnt(c)?'×'+cnt(c):RYU[c][1]}</em></div>`).join('')}</div></div>`;
+}
+/* 登龍の演出(タップでとじる) */
+function ryuShow(add){
+  if(!add || !add.length) return;
+  const x = add[add.length-1], old = document.getElementById('ryu-show'); if(old) old.remove();
+  const el = document.createElement('div'); el.id = 'ryu-show'; el.setAttribute('role','dialog'); el.setAttribute('aria-label','登龍');
+  el.innerHTML = `<div class="rs-fall"></div>${ryuImg('koi0','rs-k k0')}${ryuImg('koi2','rs-k k2')}<div class="rs-flash"></div>${ryuImg('ryu_'+x.c,'rs-d')}
+    <div class="rs-t"><b>登 龍</b><p>${esc_(x.m)} 3周たっせい！<br><strong>${RYU[x.c][0]}</strong> になった${add.length>1?`(ほかにも ${add.length-1} 匹)`:''}</p><button>とじる</button></div>`;
+  el.onclick = ()=>el.remove();
+  document.body.appendChild(el);
+}
+/* 期末の学校ワーク:3周のあとの登竜チャレンジ(4周目から)。r.x = {log:[{lap,end}]} */
+function sdWorkX(s, d){
+  if(lockMsg()) return; const r = SD.test.subj[s]; if(!r || curLap(r)<3) return;
+  if(d>0){ r.x = r.x || {log:[]}; const l = 4+r.x.log.length; r.x.log.push({lap:l, end:sdToday()}); showToast(`🌊 ${s} 学校ワーク ${l}周目クリア！`); }
+  else if(r.x && r.x.log.length){ r.x.log.pop(); if(!r.x.log.length) delete r.x; }
+  sdSave(); renderStudy();
+}
+function workXHtml(s, r){
+  const g = (r.x&&r.x.log)||[], l = 4+g.length;
+  return `${g.length?`<div class="lap-log">${g.map(x=>`<span>${x.lap}周目 ✅${lapDay(x.end)}</span>`).join('')}</div>`:''}
+    <div class="ctl"><button class="lap-more" onclick="sdWorkX('${s}',1)">🌊 登竜チャレンジ:${l}周目 ぜんぶ終わった</button>${g.length?`<button class="lap-back" onclick="sdWorkX('${s}',-1)">↩ ${l-1}周目を取り消す</button>`:''}</div>`;
+}
+
 /* ---------- 登竜門:期末テスト以外の目標(単元テスト・入試など) ---------- */
 const TARGET_KINDS = [   // 登竜門に足せる目標の種類(上から順に選択肢に出る)
   {k:'入試対策', ic:'🎯', modes:[['text','入試テキストを終わらせる'],['kako','過去問演習']], note:'入試テキスト(Sロード・シリウス)を終わらせる/過去問を年度ごとに解く'},
@@ -6317,15 +6444,30 @@ const TARGET_KINDS = [   // 登竜門に足せる目標の種類(上から順に
   {k:'読書', ic:'📖', note:'読む本と、ページ(または冊数)を入れよう'},
   {k:'冬特訓', ic:'❄️', note:'冬特訓でやる教材と範囲'},
   {k:'夏特訓', ic:'🌻', note:'夏特訓でやる教材と範囲'},
-  {k:'単元テスト', ic:'📝'}, {k:'実力テスト', ic:'📝'}, {k:'模試', ic:'📝'}, {k:'入試', ic:'🌸'}, {k:'検定', ic:'🏅'}, {k:'その他', ic:'⭐'}
+  {k:'単元テスト', ic:'📝'}, {k:'実力テスト', ic:'📝'}, {k:'模試', ic:'📝'}, {k:'入試', ic:'🌸'}, {k:'検定', ic:'🏅', modes:[['text','テキスト・単語の勉強'],['kako','過去問演習']], note:'英検・漢検・数検など。過去問は、回ごとの表にチェックできます'}, {k:'その他', ic:'⭐'}
 ];
 const KAKO_YEARS_BACK = 8, KAKO_DEFAULT = 6;   // 過去問:えらべる年数 / はじめからチェックが入る年数
 function kakoLatest(){ const n = new Date(); return n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1; }   // 4月以降はその年の3月の入試が最新
-function kakoLabel(y){ return y >= 2019 ? `R${y-2018}` : `H${y-1988}`; }
-function kakoLong(y){ return (y >= 2019 ? `令和${y-2018 === 1 ? '元' : y-2018}` : `平成${y-1988}`) + `年度(${y})`; }
+/* 検定の過去問。回は 'YYYY-N'(年度-第N回)、数検など回の決まりがないものは 'nN'(過去問N) */
+const KENTEI = {
+  '英検':{gr:['5級','4級','3級','準2級','準2級プラス','2級','準1級','1級'], def:'3級', subs:g=>['リーディング','リスニング', ...(['5級','4級'].includes(g)?[]:['ライティング'])], kai:true},
+  '漢検':{gr:['10級','9級','8級','7級','6級','5級','4級','3級','準2級','2級','準1級','1級'], def:'3級', subs:()=>['漢検'], kai:true},
+  '数検':{gr:['11級','10級','9級','8級','7級','6級','5級','4級','3級','準2級','2級','準1級','1級'], def:'3級', subs:g=>parseInt(g,10)>=6?['算数検定']:['1次','2次'], kai:false},
+  'ほかの検定':{gr:[], def:'', subs:()=>['過去問'], kai:false}
+};
+function kenteiRounds(ex){   // 新しい順に。英検・漢検は年3回(6月・10月・1〜2月ごろ)
+  if(!KENTEI[ex].kai) return Array.from({length:10},(_,i)=>'n'+(i+1));
+  const n = new Date(), m = n.getMonth()+1; let y = m>=4 ? n.getFullYear() : n.getFullYear()-1, r = m<=2 ? 2 : m===3 ? 3 : m<=6 ? 0 : m<=10 ? 1 : 2;
+  if(r===0){ y--; r = 3; }
+  return Array.from({length:12},()=>{ const v = `${y}-${r}`; if(--r===0){ r = 3; y--; } return v; });
+}
+function kakoSubj(t){ const e = t.kind==='検定' && (t.kako||{}).ex; return e && KENTEI[e] ? e : '過去問'; }
+function kakoSmall(y){ y = String(y); return y[0]==='n' ? '過去問' : y.includes('-') ? y.split('-')[0] : y; }
+function kakoLabel(y){ if(typeof y==='string' && /^n|-/.test(y)) return y[0]==='n' ? y.slice(1) : `第${y.split('-')[1]}回`; return y >= 2019 ? `R${y-2018}` : `H${y-1988}`; }
+function kakoLong(y){ if(typeof y==='string' && /^n|-/.test(y)) return y[0]==='n' ? `過去問${y.slice(1)}` : `${y.split('-')[0]}年度 第${y.split('-')[1]}回`; return (y >= 2019 ? `令和${y-2018 === 1 ? '元' : y-2018}` : `平成${y-1988}`) + `年度(${y})`; }
 function kindOf(t){ return TARGET_KINDS.find(x=>x.k===(t&&t.kind)) || {k:(t&&t.kind)||'その他', ic:'⭐'}; }
 function tgIcon(t){ return kindOf(t).ic; }
-function isKako(t){ return t && t.kind==='入試対策' && t.mode==='kako'; }
+function isKako(t){ return !!t && ['入試対策','検定'].includes(t.kind) && t.mode==='kako'; }
 function tgUnit(t){ return isKako(t) ? '回' : ''; }
 function tgProg(t){
   if(isKako(t)){ const k = t.kako||{years:[],subs:[],done:{}}; let n=0, d=0; k.years.forEach(y=>k.subs.forEach(s=>{ n++; if(k.done[y+'|'+s]!=null) d++; })); return {n, d}; }
@@ -6350,7 +6492,7 @@ function tgUnits(t){
 function gateTabs(){
   const tab = SD.gateTab || 'term', ts = SD.targets || [];
   const tp = termProgD(SD), tpc = p => p==null ? '' : ` <small class="gtp">${pctOf(p)}%</small>`;
-  return `${gateSummaryHtml(SD)}<div class="gtabs"><button aria-pressed="${tab==='term'}" onclick="sdGateTab('term')">期末テスト${tpc(tp)}</button>
+  return `${gateSummaryHtml(SD)}${ryuHall(SD)}<div class="gtabs"><button aria-pressed="${tab==='term'}" onclick="sdGateTab('term')">期末テスト${tpc(tp)}</button>
     ${ts.map(t=>{ const {n, d} = tgProg(t); return `<button aria-pressed="${tab===t.id}" onclick="sdGateTab('${t.id}')">${tgIcon(t)} ${esc_(t.name)}${tpc(n ? d/n : null)}</button>`; }).join('')}
     <button class="add" onclick="sdOpenTarget()">＋ 目標を足す</button></div>`;
 }
@@ -6378,7 +6520,7 @@ function lapDay(d){ return d ? ' '+sdLabel(d) : ''; }
 function sdMoreLap(tid, iid){
   const t = (SD.targets||[]).find(x=>x.id===tid), it = t && t.items.find(x=>x.id===iid); if(!it || it.goalLaps) return;
   it.goalLaps = 1; it.lap = 2; it.lapLog = [{lap:1, end:it.doneAt||null}]; it.done = 0;
-  sdSave(); renderStudy(); showToast(`🔁 ${it.mat} 2周目スタート！`);
+  sdSave(); renderStudy(); showToast(`🌊 登竜チャレンジ！ ${it.mat} 2周目スタート`);
 }
 /* まちがえて次の周に進んだとき、1つ前の周の「ぜんぶ終わった」にもどす */
 function sdLapBack(tid, iid){
@@ -6393,7 +6535,7 @@ function itemDue(t, it){ return it.due || t.date || null; }
 /* この教材を期限までに終わらせるには、1日どれくらい？ */
 function itemPaceHtml(t, it){
   const due = itemDue(t, it), x = itemProg(it), rest = x.n - x.d, w = unitWord(it.unit);
-  if(rest<=0) return it.goalLaps ? `<div class="it-pace ok">🐉 ${it.goalLaps>1?`目標の${it.goalLaps}周たっせい！`:'目標たっせい！'} このまま何周でも記録できます</div>` : '';
+  if(rest<=0) return it.goalLaps ? `<div class="it-pace ok">🎯 ${it.goalLaps>1?`目標の${it.goalLaps}周たっせい！`:'目標たっせい！'} このまま何周でも記録できます</div>` : '';
   if(!due) return `<div class="it-pace">⏰ 期限が決まっていません(「変更」から決めよう)</div>`;
   const left = sdDiff(due, sdToday()), lapTxt = it.goalLaps ? `(${it.goalLaps}周まで)` : '';
   if(left<0) return `<div class="it-pace over">⛔ 期限(${sdLabel(due)})をすぎた。のこり <b>${rest}</b> ${w}${lapTxt}</div>`;
@@ -6401,6 +6543,7 @@ function itemPaceHtml(t, it){
   const pace = Math.ceil(rest/left);
   return `<div class="it-pace ${pace>=10?'hot':''}">⏰ ${sdLabel(due)}まで あと${left}日 → <b>1日 ${pace}</b> ${w}${lapTxt}</div>`;
 }
+function ryuBoxH(t){ const n = ryuClimbers({targets:[t]}).reduce((a,c)=>a+Math.floor(c.fin/RYU_LAPS), 0); return n ? `🐉 登龍！ ${n}匹の龍になった` : '🎯 目標たっせい！'; }
 function targetBody(t){
   if(isKako(t)) return kakoBody(t);
   const today = sdToday(), items = t.items||[];
@@ -6413,7 +6556,7 @@ function targetBody(t){
     ${kn.note?`<div class="tg-note">${kn.ic} ${kn.note}</div>`:''}`;
   let box;
   if(!items.length) box = `<div class="cz yellow"><div class="cz-h">⚠ まず範囲を入れよう</div>下の「＋ ${t.kind==='読書'?'本':t.kind==='英単語'?'単語帳':'教材と範囲'}を足す」から、${t.kind==='読書'?'読む本とページ':t.kind==='英単語'?'単語帳と範囲・何周するか':'やる教材と範囲'}を入れてね。</div>`;
-  else if(rest<=0) box = `<div class="cz clear"><div class="cz-h">🐉 登竜成就！</div>${t.kind==='読書'?'ぜんぶ読みきった！':'ぜんぶの範囲を終えた。'}${left!=null&&left>=0&&!['読書','冬特訓','夏特訓','テスト直し','英単語'].includes(t.kind)?`本番まであと <b>${left}</b> 日、弱点を克服しよう！`:''}</div>`;
+  else if(rest<=0) box = `<div class="cz clear"><div class="cz-h">${ryuBoxH(t)}</div>${t.kind==='読書'?'ぜんぶ読みきった！':'ぜんぶの範囲を終えた。'}${left!=null&&left>=0&&!['読書','冬特訓','夏特訓','テスト直し','英単語'].includes(t.kind)?`本番まであと <b>${left}</b> 日、弱点を克服しよう！`:''}</div>`;
   else if(left!=null && left<0) box = `<div class="cz over"><div class="cz-h">⛔ 日にちをすぎた</div>のこり <b>${rest}</b>。先生と相談して、次の目標を決めよう。</div>`;
   else box = `<div class="cz ${pace!=null&&pace>=10?'red':'green'}"><div class="cz-h">${left!=null?`${['入試','単元テスト','実力テスト','模試','検定','入試対策'].includes(t.kind)?'本番':'しめきり'}まであと ${left} 日`:'日にち未定'}</div>
       ${czBarP(n ? d/n : 0)}
@@ -6423,10 +6566,11 @@ function targetBody(t){
     const log = lp && (it.lapLog||[]).length ? `<div class="lap-log">${it.lapLog.map(r=>`<span class="${r.lap===it.goalLaps?'goal':''}">${r.lap}周目 ✅${lapDay(r.end)}</span>`).join('')}</div>` : '';
     return `<div class="sr"><div class="h">${esc_(it.subj)}<span class="lap ${x.p>=1?'done':''}">${esc_(it.mat)}</span>${lp?`<span class="lap ${L>it.goalLaps?'done':'l1'}">${L}周目${L>it.goalLaps?'':`<small>/${it.goalLaps}</small>`}</span>`:''}<span class="rg">${goalRange(it)} <button class="set" onclick="sdOpenItem('${t.id}','${it.id}')">変更</button></span></div>
       ${log}
+      ${t.kind==='読書'?'':ryuRiver(itClimb(it), it.subj)}
       ${pbarP(lp ? x.cur : x.p)}
       ${itemPaceHtml(t, it)}
-      ${(lp || x.p<1)?`<div class="ctl">${u==='p'?'p.':''}<input type="number" inputmode="numeric" value="${(it.done||0)>=it.from?it.done:''}" placeholder="${it.from}" onchange="sdSetItem('${t.id}','${it.id}',this.value)"> ${u==='p'?'':u}まで終わった　<button class="all" onclick="sdSetItem('${t.id}','${it.id}',${it.to})">${lp?`${L}周目 ぜんぶ終わった`:'ぜんぶ終わった'}</button>${lp&&L>1&&(it.done||0)<it.from?`<button class="lap-back" onclick="sdLapBack('${t.id}','${it.id}')">↩ ${L-1}周目にもどす</button>`:''}</div>`:`<div class="ctl">✅ 終わった！<button class="lap-more" onclick="sdMoreLap('${t.id}','${it.id}')">🔁 ${t.kind==='読書'?'もう1回読む':'2周目に挑戦する'}</button></div>`}</div>`; }).join('');
-  return `${title}${box}${rows}
+      ${(lp || x.p<1)?`<div class="ctl">${u==='p'?'p.':''}<input type="number" inputmode="numeric" value="${(it.done||0)>=it.from?it.done:''}" placeholder="${it.from}" onchange="sdSetItem('${t.id}','${it.id}',this.value)"> ${u==='p'?'':u}まで終わった　<button class="all" onclick="sdSetItem('${t.id}','${it.id}',${it.to})">${lp?`${L}周目 ぜんぶ終わった`:'ぜんぶ終わった'}</button>${lp&&L>1&&(it.done||0)<it.from?`<button class="lap-back" onclick="sdLapBack('${t.id}','${it.id}')">↩ ${L-1}周目にもどす</button>`:''}</div>`:`<div class="ctl">✅ 終わった！<button class="lap-more" onclick="sdMoreLap('${t.id}','${it.id}')">${t.kind==='読書'?'🔁 もう1回読む':'🌊 登竜チャレンジ:2周目へ'}</button></div>`}</div>`; }).join('');
+  return `${title}${box}${t.kind==='読書'&&items.length?ryuRiver(bookClimb(t),'読書','冊'):''}${rows}
     <button class="sv-add" onclick="sdOpenItem('${t.id}')">＋ ${t.kind==='読書'?'本':t.kind==='英単語'?'単語帳':'教材と範囲'}を足す</button>
     <div style="text-align:right;margin-top:8px"><button style="font:700 12px var(--font);color:var(--accent);background:none;border:none;text-decoration:underline;cursor:pointer;padding:0" onclick="sdOpenTarget('${t.id}')">この目標(名前・日にち)を直す</button></div>`;
 }
@@ -6435,25 +6579,25 @@ function targetBody(t){
 function kakoBody(t){
   const k = t.kako || (t.kako = {years:[], subs:[], done:{}});
   const today = sdToday(), left = t.date ? sdDiff(t.date, today) : null;
-  const {n, d} = tgProg(t), rest = n - d;
+  const {n, d} = tgProg(t), rest = n - d, ken = t.kind==='検定', yw = ken ? '回' : '年度', sw = ken ? '科目' : '教科', dl = ken ? '本番' : 'しめきり';
   const pace = left!=null && left>0 && rest>0 ? Math.ceil(rest/left*7) : null;   // 1週間に何回
-  const title = `<div class="gate-title"><span class="kanji">克己</span><div><b>登竜門</b><small>🎯 入試対策：${esc_(t.name)}</small></div>${t.date?`<span class="td">しめきり<br>${sdLabel(t.date)}</span>`:''}</div>
-    <div class="tg-note">🎯 1マス = 1年度の1教科。解いて丸つけ・直しまでしたらタップ。点数も入れられます。</div>`;
+  const title = `<div class="gate-title"><span class="kanji">克己</span><div><b>登竜門</b><small>${ken?'🏅 検定':'🎯 入試対策'}：${esc_(t.name)}</small></div>${t.date?`<span class="td">${ken?'本番':'しめきり'}<br>${sdLabel(t.date)}</span>`:''}</div>
+    <div class="tg-note">${ken?'🏅':'🎯'} 1マス = 1${ken?'回分':'年度'}の1${sw}。解いて丸つけ・直しまでしたらタップ。点数も入れられます。</div>`;
   let box;
-  if(!n) box = `<div class="cz yellow"><div class="cz-h">⚠ 年度と教科をえらぼう</div>下の「年度・教科をえらぶ」から決めてね。</div>`;
-  else if(rest<=0) box = `<div class="cz clear"><div class="cz-h">🐉 登竜成就！</div>えらんだ過去問をぜんぶ解ききった！ もっとやりたい人は、下の「＋ ${(k.laps||1)+1}周目もやる」から。まちがえた問題をつぶそう。</div>`;
-  else box = `<div class="cz ${left!=null&&left<0?'over':pace!=null&&pace>=10?'red':'green'}"><div class="cz-h">${left!=null?(left<0?'しめきりをすぎた':`しめきりまであと ${left} 日`):'しめきり未定'}</div>
+  if(!n) box = `<div class="cz yellow"><div class="cz-h">⚠ ${yw}と${sw}をえらぼう</div>下の「${yw}・${sw}をえらぶ」から決めてね。</div>`;
+  else if(rest<=0) box = `<div class="cz clear"><div class="cz-h">${ryuBoxH(t)}</div>えらんだ過去問をぜんぶ解ききった！ もっとやりたい人は、下の「登竜チャレンジ」で${(k.laps||1)+1}周目へ。</div>`;
+  else box = `<div class="cz ${left!=null&&left<0?'over':pace!=null&&pace>=10?'red':'green'}"><div class="cz-h">${left!=null?(left<0?`${dl}をすぎた`:`${dl}まであと ${left} 日`):`${dl}未定`}</div>
       ${czBarP(n ? d/n : 0)}
       <div class="cz-m">のこり <b>${rest}</b> / ${n} 回${pace?`　1週間に <b>${pace}</b> 回ずつで間に合う`:''}</div></div>`;
   const L = kakoLap(k), D = kakoDone(k, L), P = L>1 ? kakoDone(k, L-1) : null, laps = k.laps||1;
   let ln = 0; k.years.forEach(y=>k.subs.forEach(s=>{ if(D[y+'|'+s]!=null) ln++; }));
-  const tabs = n ? `<div class="kk-laps">${Array.from({length:laps},(_,i)=>i+1).map(i=>laps>1?`<button aria-pressed="${L===i}" onclick="kakoView('${t.id}',${i})">${i}周目</button>`:'').join('')}<button class="add" onclick="kakoMore('${t.id}')">＋ ${laps+1}周目もやる</button></div>
-    ${L>1?`<div class="tg-note">🔁 ${L}周目 <b>${ln}</b> / ${n} 回。やりたい年度・教科だけでOK。小さい数字は${L-1}周目の点数です。${L===laps&&!Object.keys(D).length?`<button class="lap-back" onclick="kakoLess('${t.id}')">↩ ${L}周目をやめる</button>`:''}</div>`:''}` : '';
-  const grid = n ? tabs + `<div class="kk-wrap"><table class="kk"><tr><th></th>${k.years.map(y=>`<th>${kakoLabel(y)}<small>${y}</small></th>`).join('')}</tr>
+  const tabs = n ? `<div class="kk-laps">${Array.from({length:laps},(_,i)=>i+1).map(i=>laps>1?`<button aria-pressed="${L===i}" onclick="kakoView('${t.id}',${i})">${i}周目</button>`:'').join('')}<button class="add" onclick="kakoMore('${t.id}')">🌊 登竜チャレンジ:${laps+1}周目へ</button></div>
+    ${L>1?`<div class="tg-note">🔁 ${L}周目 <b>${ln}</b> / ${n} 回。やりたいマスだけでもOK、ぜんぶうめると${L}周たっせい。小さい数字は${L-1}周目の点数です。${L===laps&&!Object.keys(D).length?`<button class="lap-back" onclick="kakoLess('${t.id}')">↩ ${L}周目をやめる</button>`:''}</div>`:''}` : '';
+  const grid = n ? ryuRiver(kakoClimb(k), kakoSubj(t)) + tabs + `<div class="kk-wrap"><table class="kk"><tr><th></th>${k.years.map(y=>`<th>${kakoLabel(y)}<small>${kakoSmall(y)}</small></th>`).join('')}</tr>
     ${k.subs.map(s=>`<tr><th style="color:${SUBJ_COLOR[s]||'#333'}">${s}</th>${k.years.map(y=>{ const v = D[y+'|'+s], on = v!=null, pv = P && P[y+'|'+s];
-      return `<td><button class="${on?'on':''}" style="--c:${SUBJ_COLOR[s]||'#2a6b4e'}" onclick="kakoTap('${t.id}',${y},'${s}')">${on?(typeof v==='number'?v:'✓'):''}${typeof pv==='number'?`<small class="pv">${pv}</small>`:''}</button></td>`; }).join('')}</tr>`).join('')}</table></div>` : '';
+      return `<td><button class="${on?'on':''}" style="--c:${SUBJ_COLOR[s]||'#2a6b4e'}" onclick="kakoTap('${t.id}','${y}','${s}')">${on?(typeof v==='number'?v:'✓'):''}${typeof pv==='number'?`<small class="pv">${pv}</small>`:''}</button></td>`; }).join('')}</tr>`).join('')}</table></div>` : '';
   return `${title}${box}${grid}
-    <button class="sv-add" onclick="sdOpenTarget('${t.id}')">年度・教科をえらぶ / しめきりを直す</button>`;
+    <button class="sv-add" onclick="sdOpenTarget('${t.id}')">${yw}・${sw}をえらぶ / ${dl}の日を直す</button>`;
 }
 /* 過去問の周回:1周目は k.done、2周目からは k.more[周]。k.laps=いま何周目まで開いているか。目標の達成は1周目で決まり、2周目からは希望制 */
 function kakoLap(k){ return Math.min(k.view||1, k.laps||1); }
@@ -6489,7 +6633,7 @@ function sdSetItem(tid, iid, v){
   const n = parseInt(v,10); it.done = isNaN(n) ? 0 : Math.min(it.to, Math.max(0, n));
   it.doneAt = it.done>=it.to ? sdToday() : null;
   const fin = itemLapUp(it);
-  if(fin) showToast(fin===it.goalLaps ? `🐉 ${it.mat} 目標の${fin}周たっせい！` : `🔁 ${it.mat} ${fin}周目クリア！ ${fin+1}周目へ`);
+  if(fin) showToast(fin===it.goalLaps ? `🎯 ${it.mat} 目標の${fin}周たっせい！` : `🔁 ${it.mat} ${fin}周目クリア！ ${fin+1}周目へ`);
   else if(it.done>=it.to) showToast(`🏅 ${it.subj} ${it.mat} クリア！`);
   sdSave(); renderStudy();
 }
@@ -6498,16 +6642,23 @@ let TGF = null;   // 目標フォームの入力中の値
 function sdOpenTarget(id){
   const t = id ? (SD.targets||[]).find(x=>x.id===id) : null; sdEditT = id || null;
   const ly = kakoLatest();
-  TGF = t ? {kind:t.kind, mode:t.mode||'', name:t.name, date:t.date||'', years:(t.kako&&t.kako.years)||[], subs:(t.kako&&t.kako.subs)||[], auto:false}
-          : {kind:TARGET_KINDS[0].k, mode:TARGET_KINDS[0].modes[0][0], name:'', date:'', years:[], subs:[], auto:true};
-  if(!TGF.years.length) TGF.years = Array.from({length:KAKO_DEFAULT},(_,i)=>ly-i);
-  if(!TGF.subs.length) TGF.subs = studySubjects(currentStudent).slice(0,5);
+  TGF = t ? {kind:t.kind, mode:t.mode||'', name:t.name, date:t.date||'', years:(t.kako&&t.kako.years)||[], subs:(t.kako&&t.kako.subs)||[], auto:false, ex:(t.kako&&t.kako.ex)||'英検', gr:(t.kako&&t.kako.gr)||''}
+          : {kind:TARGET_KINDS[0].k, mode:TARGET_KINDS[0].modes[0][0], name:'', date:'', years:[], subs:[], auto:true, ex:'英検', gr:''};
+  TGF.pick = tgPickKey(); if(!TGF.years.length || !TGF.subs.length) tgDefaults();
   tgFormRender();
   document.getElementById('sv-modal').classList.add('on');
+}
+/* 過去問の表の初期値(入試=年度×教科 / 検定=回×科目)。検定や級を変えたら作り直す */
+function tgPickKey(){ return TGF.kind==='検定' ? `${TGF.ex}|${TGF.gr}` : '入試'; }
+function tgDefaults(){
+  if(TGF.kind==='検定'){ const K = KENTEI[TGF.ex]; if(!K.gr.includes(TGF.gr)) TGF.gr = K.def; TGF.years = kenteiRounds(TGF.ex).slice(0, K.kai?6:5); TGF.subs = K.subs(TGF.gr); }
+  else { TGF.years = Array.from({length:KAKO_DEFAULT},(_,i)=>kakoLatest()-i); TGF.subs = studySubjects(currentStudent).slice(0,5); }
+  TGF.pick = tgPickKey();
 }
 function tgAutoName(){
   const K = TARGET_KINDS.find(x=>x.k===TGF.kind) || {};
   if(TGF.kind==='入試対策') return TGF.mode==='kako' ? '過去問演習' : '入試テキスト';
+  if(TGF.kind==='検定' && TGF.mode==='kako') return `${TGF.ex==='ほかの検定'?'検定':TGF.ex+TGF.gr}の過去問`;
   if(TGF.kind==='テスト直し') return (TGF.mode||'統一テスト')+'の直し';
   return K.k || TGF.kind;
 }
@@ -6517,8 +6668,10 @@ function tgRead(){
   if(g('tg-mode')) TGF.mode = g('tg-mode').value;
   if(g('tg-date')) TGF.date = g('tg-date').value;
   if(g('tg-name')){ const v = g('tg-name').value.trim(); if(v && v!==TGF._auto) TGF.auto = false; TGF.name = v; }
+  if(g('tg-ex')) TGF.ex = g('tg-ex').value;
+  if(g('tg-gr')) TGF.gr = g('tg-gr').value;
   if(document.querySelector('.kk-pick')){
-    TGF.years = [...document.querySelectorAll('.kk-y:checked')].map(x=>Number(x.value)).sort((a,b)=>b-a);
+    TGF.years = [...document.querySelectorAll('.kk-y:checked')].map(x=>/^\d+$/.test(x.value) ? Number(x.value) : x.value);   // 画面の並び(新しい順)のまま
     TGF.subs = [...document.querySelectorAll('.kk-s:checked')].map(x=>x.value);
   }
 }
@@ -6527,14 +6680,17 @@ function tgChange(){
   const K = TARGET_KINDS.find(x=>x.k===TGF.kind) || {};
   if(K.modes && !K.modes.some(m=>m[0]===TGF.mode)) TGF.mode = K.modes[0][0];
   if(!K.modes) TGF.mode = '';
+  if(TGF.mode==='kako' && TGF.pick!==tgPickKey()) tgDefaults();
   if(TGF.auto || !TGF.name) { TGF.name = ''; TGF.auto = true; }
   tgFormRender();
 }
 function tgFormRender(){
   const K = TARGET_KINDS.find(x=>x.k===TGF.kind) || {}, editing = !!sdEditT;
   const auto = tgAutoName(); TGF._auto = auto;
-  const ly = kakoLatest(), kako = TGF.kind==='入試対策' && TGF.mode==='kako';
-  const subsAll = studySubjects(currentStudent);
+  const ly = kakoLatest(), kako = isKako(TGF), ken = TGF.kind==='検定';
+  const yOpts = ken ? kenteiRounds(TGF.ex) : Array.from({length:KAKO_YEARS_BACK},(_,i)=>ly-i);
+  TGF.years.forEach(y=>{ if(!yOpts.includes(y)) yOpts.push(y); });   // 前にえらんだ古い回も残す
+  const subsAll = ken ? KENTEI[TGF.ex].subs(TGF.gr) : studySubjects(currentStudent);
   document.getElementById('sv-modal-body').innerHTML = `<h4>${editing?'目標を直す':'登竜門に目標を足す'}</h4>
     <p class="sv-note">期末テストとは別に、いくつでも足せます。</p>
     <div class="gform">
@@ -6543,9 +6699,9 @@ function tgFormRender(){
       ${K.modes?`<label class="full">${['入試対策','テスト直し'].includes(TGF.kind)?'しめきり(期限)':'本番の日'}<input id="tg-date" type="date" value="${TGF.date||''}"></label>`:''}
       <label class="full">名前<input id="tg-name" placeholder="${esc_(auto)}" value="${esc_(TGF.auto?'':TGF.name)}"></label>
       ${K.note?`<div class="full sv-note">${K.ic} ${K.note}</div>`:''}
-      ${kako?`<div class="full kk-pick"><b>年度 <small style="font-weight:600;color:var(--ink2)">(はじめは${KAKO_DEFAULT}年分にチェック)</small></b>
-        <div class="kk-chips">${Array.from({length:KAKO_YEARS_BACK},(_,i)=>ly-i).map(y=>`<label><input type="checkbox" class="kk-y" value="${y}" ${TGF.years.includes(y)?'checked':''}>${kakoLabel(y)}<small>${y}</small></label>`).join('')}</div>
-        <b>教科</b><div class="kk-chips">${subsAll.map(s=>`<label><input type="checkbox" class="kk-s" value="${s}" ${TGF.subs.includes(s)?'checked':''}>${s}</label>`).join('')}</div></div>`:''}
+      ${kako?`<div class="full kk-pick">${ken?`<div class="kk-ex"><label>検定<select id="tg-ex" onchange="tgChange()">${Object.keys(KENTEI).map(x=>`<option ${TGF.ex===x?'selected':''}>${x}</option>`).join('')}</select></label>${KENTEI[TGF.ex].gr.length?`<label>級<select id="tg-gr" onchange="tgChange()">${KENTEI[TGF.ex].gr.map(x=>`<option ${TGF.gr===x?'selected':''}>${x}</option>`).join('')}</select></label>`:''}</div><b>回 <small style="font-weight:600;color:var(--ink2)">(解く分だけチェック)</small></b>`:`<b>年度 <small style="font-weight:600;color:var(--ink2)">(はじめは${KAKO_DEFAULT}年分にチェック)</small></b>`}
+        <div class="kk-chips">${yOpts.map(y=>`<label><input type="checkbox" class="kk-y" value="${y}" ${TGF.years.includes(y)?'checked':''}>${kakoLabel(y)}<small>${kakoSmall(y)}</small></label>`).join('')}</div>
+        <b>${ken?'科目':'教科'}</b><div class="kk-chips">${subsAll.map(s=>`<label><input type="checkbox" class="kk-s" value="${s}" ${TGF.subs.includes(s)?'checked':''}>${s}</label>`).join('')}</div></div>`:''}
       <div class="full" style="display:flex;gap:8px;justify-content:space-between">
         ${editing?`<button class="sv-btn ghost" onclick="sdDelTarget()">この目標を消す</button>`:'<span></span>'}
         <span style="display:flex;gap:8px"><button class="sv-btn ghost" onclick="sdCloseModal()">やめる</button><button class="sv-btn" onclick="sdSaveTarget()">保存</button></span></div>
@@ -6555,14 +6711,14 @@ function sdSaveTarget(){
   tgRead();
   const kind = TGF.kind, mode = TGF.mode || null, date = TGF.date || null;
   const name = TGF.name || tgAutoName();
-  const kako = kind==='入試対策' && mode==='kako';
-  if(kako && (!TGF.years.length || !TGF.subs.length)){ showToast('年度と教科を1つ以上えらんでね'); return; }
+  const kako = isKako({kind, mode});
+  if(kako && (!TGF.years.length || !TGF.subs.length)){ showToast(kind==='検定' ? '回と科目を1つ以上えらんでね' : '年度と教科を1つ以上えらんでね'); return; }
   if(!date){ showToast('期限(日にち)を決めてね。1日どれくらいやればいいか出せるよ'); return; }
   SD.targets = SD.targets || [];
   let t;
   if(sdEditT){ t = SD.targets.find(x=>x.id===sdEditT); if(t) Object.assign(t, {kind, mode, name, date}); }
   else { const id = 'g'+Date.now().toString(36); t = {id, kind, mode, name, date, items:[]}; SD.targets.push(t); SD.gateTab = id; }
-  if(t && kako){ const old = t.kako || {done:{}}; t.kako = Object.assign({}, old, {years: TGF.years.slice(), subs: TGF.subs.slice(), done: old.done || {}}); }
+  if(t && kako){ const old = t.kako || {done:{}}; t.kako = Object.assign({}, old, {years: TGF.years.slice(), subs: TGF.subs.slice(), done: old.done || {}}, kind==='検定' ? {ex:TGF.ex, gr:TGF.gr} : {}); }
   TGF = null; sdCloseModal(); sdSave(); renderStudy();
 }
 function sdDelTarget(){
@@ -6965,8 +7121,8 @@ function rvTeacher(id){
 /* いま何周目に入っているか(いちばん進んでいる教材) */
 function tgLapMax(t){ return isKako(t) ? ((t.kako||{}).laps||1) : Math.max(1, ...(t.items||[]).map(it=>it.goalLaps ? (it.lap||1) : 1)); }
 function tgSummary(d){
-  const ts = (d.targets||[]); if(!ts.length) return '';
-  return `<div class="sd-tg">${ts.map(t=>{ const x = tgProg(t), p = x.n ? Math.round(x.d/x.n*100) : 0;
+  const ts = (d.targets||[]), rn = (d.ryu||[]).length; if(!ts.length && !rn) return '';
+  return `<div class="sd-tg">${rn?`<div><span>🐉 なった龍</span><span class="n" style="margin-left:auto">${Object.keys(RYU).map(c=>[c,d.ryu.filter(x=>x.c===c).length]).filter(x=>x[1]).map(([c,k])=>`${RYU[c][0]}×${k}`).join('・')}</span></div>`:''}${ts.map(t=>{ const x = tgProg(t), p = x.n ? Math.round(x.d/x.n*100) : 0;
     return `<div><span>${tgIcon(t)} ${esc_(t.name)}</span><i class="bar"><i style="width:${p}%;background:#2a6b4e"></i></i><span class="n">${x.n?`${x.d}/${x.n}${tgUnit(t)}`:'範囲なし'}${tgLapMax(t)>1?` ・🔁${tgLapMax(t)}周目`:''}${t.date?` ・${sdLabel(t.date)}`:''}</span></div>`; }).join('')}</div>`;
 }
 function roomBlock(){
