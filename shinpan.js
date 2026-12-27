@@ -21,15 +21,32 @@ function sjEikenId(gr, round, day){ return `eiken-${KENTEI['英検'].gr.indexOf(
 function sjEikenSort(round, day){ return round + '-' + ({E:9, B:8, F:7}[day]||1); }
 /* はじめから入っている英検の公式解答(eiken_kotae.js)。塾で直したものがあれば、そちらを使う */
 function sjPreset(){ const K = {}; (typeof SJ_EIKEN==='undefined'?[]:SJ_EIKEN).forEach(([gr,round,day,R,L])=>{ const id = sjEikenId(gr,round,day);
-  K[id] = {type:'kotae', id, cat:'英検', src:'公式', gr, round, day, title:`英検${gr} ${kakoLong(round)} ${sjDay(round,day)}`, sort:sjEikenSort(round,day), secs:[{n:'リーディング', ch:'1〜4', a:R}, {n:'リスニング', ch:'1〜4', a:L}]}; }); return K; }
-function sjOkLabel(k){ return k.src ? '✓ 公式の解答' : k.okT ? '✓ 先生が確認ずみ' : '先生の確認まち'; }
+  K[id] = {type:'kotae', id, cat:'英検', src:'公式', gr, round, day, title:`英検${gr} ${kakoLong(round)} ${sjDay(round,day)}`, sort:sjEikenSort(round,day), secs:[{n:'リーディング', ch:'1〜4', a:R}, {n:'リスニング', ch:'1〜4', a:L}]}; });
+  (typeof SJ_NYUSHI==='undefined'?[]:SJ_NYUSHI).forEach(x=>{ const id = `nyu-${x.key}-${x.year}-${SJ_SUBJ.indexOf(x.subj)}`;
+    K[id] = {type:'kotae', id, cat:'入試', src:'解答集', school:x.school, year:x.year, subj:x.subj, title:`${x.school} ${kakoLong(x.year)} ${x.subj}`, sort:sjNyuSort(x.year,x.subj), secs:x.secs.map(q=>sjNyuSec(x,q))}; });
+  return K; }
+const SJ_SUBJ = ['英語','数学','国語','理科','社会'];
+function sjNyuSort(y, subj){ return `${y}-${9-SJ_SUBJ.indexOf(subj)}`; }
+/* nyushi_kotae.js の1区分 → 答え・ラベル・つながり */
+function sjNyuSec(x, [n, from, ch, t]){
+  const s = {n:'大問 '+n, ch, a:'', from}; if(!t.includes('=')){ s.a = t.replace(/\s/g,''); return s; }
+  s.lb = []; s.link = {}; if(x.nn) s.nn = 1;
+  t.split(' ').forEach(z=>{ const i = z.indexOf('='); [...z.slice(i+1)].forEach((c,j)=>{ if(j) s.link[s.a.length] = x.multi?'s':'k'; s.lb.push(j?'':z.slice(0,i)); s.a += c; }); });
+  return s; }
+function sjOkLabel(k){ return k.src ? (k.src==='公式'?'✓ 公式の解答':'✓ 解答集の答え') : k.okT ? '✓ 先生が確認ずみ' : '先生の確認まち'; }
 const SJ = {view:'home', cat:'英検', keys:null, err:'', K:null, A:[], G:[], low:{}, pics:[], rec:null, show:false, fresh:false, E:null, detail:{}, busy:''};
 
 function sjTeacher(){ try{ return localStorage.getItem('yariki_teacher_ok')==='1'; }catch(e){ return false; } }
 function sjMe(){ return typeof currentStudent!=='undefined' && currentStudent ? currentStudent : null; }
 function sjSD(){ const m = sjMe(); return m && SD && String(sdSid)===String(m.id) ? SD : null; }
 function sjChars(s){ return [...(SJ_CH[s.ch]||SJ_CH['1〜4'])]; }
-function sjNo(s, i){ return (s.from||1)+i; }
+/* link='s' は「2つ以上えらぶ」問の続き。マークシートでは1行なので、番号は進まない */
+function sjIsS(s, i){ return i>0 && (s.link||{})[i]==='s'; }
+function sjNo(s, i){ let n = (s.from||1)+i; for(let k=1;k<=i;k++) if(sjIsS(s,k)) n--; return n; }
+function sjIdx(s, no, len){ for(let i=0;i<len;i++) if(!sjIsS(s,i) && sjNo(s,i)===no) return i; return -1; }
+function sjGrp(s, i, len){ const g = [i]; while(g[g.length-1]+1<len && sjIsS(s,g[g.length-1]+1)) g.push(g[g.length-1]+1); return g; }
+function sjRows(s){ return [...s.a].map((c,i)=>i).filter(i=>!sjIsS(s,i)); }
+function sjName(s, i){ const l = (s.lb||[])[i]; return s.nn ? (l||sjNo(s,i)) : sjNo(s,i); }
 
 /* ---------- 答えの読みこみ・保存 ---------- */
 async function sjLoad(force){
@@ -53,6 +70,7 @@ async function sjPut(o){
 
 /* ---------- 採点 ----------
    link[i]='k' … 前の問とセットで完答(配点は最初の問のもの) / 'j' … 前の問と順不同
+   's' … 1問で2つ以上えらぶ(ぜんぶ合って正解。順番は関係なし)
    正解が '*' の問は全員正解 */
 function sjUnits(s){
   const U = [];
@@ -64,17 +82,18 @@ function sjGrade(K, A, G){
   const R = {ok:0, n:0, pts:0, max:0, real:0, luck:0, blank:0, mk:[], secs:[], units:[]};
   K.secs.forEach((s,si)=>{
     const a = [...(A[si]||'')], g = [...(G[si]||'')], key = [...s.a], mk = [], S = {n:s.n, ok:0, cnt:0, pts:0, max:0}, ch = sjChars(s).length;
-    const add = (qs, ok, p)=>{
+    const add = (qs, ok, p, t)=>{
       const luck = qs.some(i=>g[i]==='1'), blank = qs.every(i=>!a[i]||a[i]==='_');
       S.cnt++; S.max += p; if(ok){ S.ok++; S.pts += p; if(luck) R.luck++; else R.real++; } else if(blank) R.blank++;
       qs.forEach(i=>mk[i] = ok ? (luck?'l':'o') : (!a[i]||a[i]==='_') ? 'b' : 'x');
-      R.units.push({p, pr: qs.reduce((x,i)=>x*(key[i]==='*'?1:1/ch), 1)});
+      R.units.push({p, pr: t==='s' ? qs.reduce((x,_,j)=>x*(j+1)/(ch-j), 1) : qs.reduce((x,i)=>x*(key[i]==='*'?1:1/ch), 1)});
     };
     sjUnits(s).forEach(u=>{
       if(u.t==='j'){
         const rest = u.q.map(i=>key[i]);
         u.q.forEach(i=>{ let j = rest.indexOf(a[i]); if(j<0 && a[i] && a[i]!=='_') j = rest.indexOf('*'); if(j>=0) rest.splice(j,1); add([i], j>=0, sjPt(s,i)); });
-      } else add(u.q, u.q.every(i=>key[i]==='*' || key[i]===a[i]), sjPt(s,u.q[0]));
+      } else if(u.t==='s') add(u.q, u.q.map(i=>key[i]).sort().join('')===u.q.map(i=>a[i]||'_').sort().join(''), sjPt(s,u.q[0]), 's');
+      else add(u.q, u.q.every(i=>key[i]==='*' || key[i]===a[i]), sjPt(s,u.q[0]));
     });
     R.mk.push(mk); R.secs.push(S); R.ok += S.ok; R.n += S.cnt; R.pts += S.pts; R.max += S.max;
   });
@@ -114,7 +133,7 @@ function sjHome(){
       ${ek?`<div class="sj-grs">${KENTEI['英検'].gr.filter(g=>L.some(k=>k.gr===g)).map(g=>`<button aria-pressed="${g===gr}" onclick="sjSetGr('${g}')">${g}</button>`).join('')}</div>`:''}
       ${SJ.err?`<p class="sj-warn">${SJ.err}</p>`:''}
       ${!SJ.keys?'<p class="sv-note">読みこんでいます…</p>':''}
-      ${Object.entries(grp).map(([g,ks])=>`<div class="sj-grp">${esc_(g||'')}</div>${ks.map(k=>{ const b = best[k.id]; return `<div class="sj-key"><button class="go" onclick="sjStart('${k.id}')"><b>${esc_(ek && k.day ? ((SJ_DATE[k.round]||{})[k.day] ? sjDay(k.round,k.day)+'　' : '') + SJ_DAY[k.day] : k.title)}</b><small>${k.secs.map(s=>`${esc_(s.n)}${s.a.length}問`).join('・')}　${sjOkLabel(k)}${b?`　最高 ${b.p}/${b.m}`:''}</small></button>${sjCanEdit(k)?`<button class="ed" onclick="sjEditOpen('${k.id}')">答えを直す</button>`:''}</div>`; }).join('')}`).join('')}
+      ${Object.entries(grp).map(([g,ks])=>`<div class="sj-grp">${esc_(g||'')}</div>${ks.map(k=>{ const b = best[k.id]; return `<div class="sj-key"><button class="go" onclick="sjStart('${k.id}')"><b>${esc_(k.cat==='入試' ? `${kakoLong(Number(k.year))}　${k.subj}` : ek && k.day ? ((SJ_DATE[k.round]||{})[k.day] ? sjDay(k.round,k.day)+'　' : '') + SJ_DAY[k.day] : k.title)}</b><small>${k.secs.map(s=>`${esc_(s.n)}${sjRows(s).length}問`).join('・').replace(/^(大問.*)$/, ()=>`全${k.secs.reduce((a,s)=>a+sjRows(s).length,0)}問`)}　${sjOkLabel(k)}${b?`　最高 ${b.p}/${b.m}`:''}</small></button>${sjCanEdit(k)?`<button class="ed" onclick="sjEditOpen('${k.id}')">答えを直す</button>`:''}</div>`; }).join('')}`).join('')}
       ${SJ.keys && !L.length ? `<p class="sv-note" style="padding:14px 0">まだ「${SJ.cat}」の答えが入っていません。だれかが一度入れれば、次からみんなが使えます。</p>`:''}
       ${ek && SJ_URL[gr] ? `<p class="sv-note" style="margin-top:12px">日にちで問題がちがうので、問題用紙の日付と合わせてえらんでね。日曜・本会場の問題と音声は、<a href="https://www.eiken.or.jp/eiken/exam/grade_${SJ_URL[gr]}/" target="_blank" rel="noopener">英検の公式サイト</a>にあります(新しい3回分)。</p>`:''}
       <button class="sv-add" onclick="sjNew()">＋ 新しい過去問の答えを入れる</button></div>
@@ -139,24 +158,30 @@ function sjStart(id){
   sjGo('take');
 }
 function sjDraft(){ try{ localStorage.setItem(sjDraftKey(), JSON.stringify({A:SJ.A, G:SJ.G})); }catch(e){} }
-function sjCount(){ let n=0, d=0, g=0; SJ.A.forEach((a,si)=>a.forEach((v,i)=>{ n++; if(v) d++; if(SJ.G[si][i]) g++; })); return {n,d,g}; }
+function sjCount(){ let n=0, d=0, g=0; SJ.A.forEach((a,si)=>a.forEach((v,i)=>{ const s = SJ.K.secs[si]; if(sjIsS(s,i)) return; n++; if(sjGrp(s,i,a.length).some(j=>a[j])) d++; if(SJ.G[si][i]) g++; })); return {n,d,g}; }
 function sjBar(){ const c = sjCount(); return `<span>答え <b>${c.d}</b>/${c.n}　🐒勘 <b>${c.g}</b></span>`; }
 function sjPics(){ return SJ.pics.length ? `<details class="sj-pics" open><summary>📷 とった写真とくらべる</summary>${SJ.pics.map(u=>`<img src="${u}" alt="とった写真">`).join('')}</details>` : ''; }
 function sjTake(){
   const K = SJ.K;
   return `<button class="sj-back" onclick="sjGo('home')">‹ もどる</button>
     <div class="sv-card"><h3>${esc_(K.title)}</h3>
-      <button class="sv-btn sj-wide" onclick="sjPhoto('ans')">📷 マークシートを写真で読みとる</button>
-      <p class="sv-note">写真がなくても、下をタップして入れられます。名前と受験番号は写さないでね。<br><b>🐒 = 勘で塗った問題。</b>正直に押すと、本当の実力がわかる。</p>
+      ${K.secs.some(s=>s.nn) ? '<p class="sv-note">塗った番号を、下をタップして入れてね。' : `<button class="sv-btn sj-wide" onclick="sjPhoto('ans')">📷 マークシートを写真で読みとる</button>
+      <p class="sv-note">写真がなくても、下をタップして入れられます。名前と受験番号は写さないでね。`}<br><b>🐒 = 勘で塗った問題。</b>正直に押すと、本当の実力がわかる。</p>
       ${SJ.msg?`<p class="sj-warn">${SJ.msg}</p>`:''}${sjPics()}</div>
-    ${K.secs.map((s,si)=>`<div class="sv-card sj-sheet"><h3>${esc_(s.n)}<span class="sub">${s.a.length}問</span></h3>${[...s.a].map((c,i)=>sjRow(s,si,i)).join('')}</div>`).join('')}
+    ${K.secs.map((s,si)=>`<div class="sv-card sj-sheet"><h3>${esc_(s.n)}<span class="sub">${sjRows(s).length}問</span></h3>${sjRows(s).map(i=>sjRow(s,si,i)).join('')}</div>`).join('')}
     <div class="sj-foot"><div id="sj-bar">${sjBar()}</div><button class="sv-btn" onclick="sjJudge()">⚖ 審判を受ける</button></div>`;
 }
 function sjRow(s, si, i){
-  return `<div class="sj-row ${SJ.low[si+'-'+i]?'low':''}" id="sj-r-${si}-${i}"><span class="no">${sjNo(s,i)}</span><div class="bb">${sjChars(s).map(c=>`<button aria-label="${sjNo(s,i)}番 ${c}" aria-pressed="${SJ.A[si][i]===c}" onclick="sjSet(${si},${i},'${c}')">${c==='-'?'−':c}</button>`).join('')}</div><button class="kn" aria-label="${sjNo(s,i)}番 勘で塗った" aria-pressed="${SJ.G[si][i]}" onclick="sjKan(${si},${i})">🐒</button></div>`;
+  const g = sjGrp(s, i, s.a.length), nm = sjName(s,i), lb = !s.nn && (s.lb||[])[i], on = c=>g.some(j=>SJ.A[si][j]===c);
+  return `<div class="sj-row ${SJ.low[si+'-'+i]?'low':''} ${s.lb?'lb':''}" id="sj-r-${si}-${i}"><span class="no">${lb?`<em>${esc_(lb)}</em>`:''}${esc_(nm)}${g.length>1?`<em>${g.length}つえらぶ</em>`:''}</span><div class="bb"${sjChars(s).length>5?` style="display:grid;grid-template-columns:repeat(${Math.ceil(sjChars(s).length/2)},auto)"`:''}>${sjChars(s).map(c=>`<button aria-label="${esc_(nm)} ${c}" aria-pressed="${on(c)}" onclick="sjSet(${si},${i},'${c}')">${c==='-'?'−':c}</button>`).join('')}</div><button class="kn" aria-label="${esc_(nm)} 勘で塗った" aria-pressed="${SJ.G[si][i]}" onclick="sjKan(${si},${i})">🐒</button></div>`;
 }
 function sjRe(si, i){ const el = document.getElementById(`sj-r-${si}-${i}`); if(el) el.outerHTML = sjRow(SJ.K.secs[si], si, i); const b = document.getElementById('sj-bar'); if(b) b.innerHTML = sjBar(); sjDraft(); }
-function sjSet(si, i, c){ SJ.A[si][i] = SJ.A[si][i]===c ? '' : c; delete SJ.low[si+'-'+i]; sjRe(si,i); }
+function sjSet(si, i, c){
+  const A = SJ.A[si], g = sjGrp(SJ.K.secs[si], i, A.length);
+  if(g.length>1){ const j = g.find(k=>A[k]===c), e = g.find(k=>!A[k]);
+    if(j!=null) A[j] = ''; else if(e!=null) A[e] = c; else return showToast(`えらべるのは${g.length}つまで。もう一度押すと消せるよ`); }
+  else A[i] = A[i]===c ? '' : c;
+  delete SJ.low[si+'-'+i]; sjRe(si,i); }
 function sjKan(si, i){ SJ.G[si][i] = !SJ.G[si][i]; sjRe(si,i); }
 function sjJudge(){
   const c = sjCount();
@@ -180,9 +205,11 @@ function sjResult(){
   const same = K && K.id===r.k && K.secs.length===r.a.length && K.secs.every((s,i)=>s.a.length===r.a[i].length);
   const R = same ? sjGrade(K, r.a, r.g) : null, changed = R && (R.pts!==r.p || R.max!==r.m);
   const wrong = [], luck = [];
-  if(R) K.secs.forEach((s,si)=>R.mk[si].forEach((m,i)=>{ if(m==='x'||m==='b') wrong.push([si,i,m]); else if(m==='l') luck.push([si,i,m]); }));
-  const chip = ([si,i,m])=>{ const s = K.secs[si], id = si+'-'+i, f = (r.f||{})[id]||0, mine = r.a[si][i];
-    return `<button class="sj-chip ${f>=3?'done':''}" onclick="sjFix('${id}')"><b>${esc_(s.n)} ${sjNo(s,i)}</b><small>${m==='b'?'空欄':'きみ '+(mine==='-'?'−':mine)}${SJ.show?` → 正解 ${s.a[i]==='*'?'全員':s.a[i]==='-'?'−':s.a[i]}`:''}</small><i>${'●'.repeat(f)}${'○'.repeat(3-f)}</i></button>`; };
+  if(R) K.secs.forEach((s,si)=>sjUnits(s).forEach(u=>(u.t==='j' ? u.q.map(i=>[i]) : [u.q]).forEach(q=>{ const m = R.mk[si][q[0]]; if(m==='x'||m==='b') wrong.push([si,q,m]); else if(m==='l') luck.push([si,q,m]); })));
+  const show = (t,q,sp)=>q.map(i=>{ const c = [...t][i]; return !c||c==='_' ? '□' : c==='-' ? '−' : c==='*' ? '全員' : c; }).join(sp);
+  const chip = ([si,q,m])=>{ const s = K.secs[si], i = q[0], id = si+'-'+i, f = (r.f||{})[id]||0, S = q.length>1 && sjIsS(s,q[1]), sp = S ? '・' : '';
+    const nm = q.length>1 && !S ? `${(s.lb||[])[i]||''} [${sjNo(s,i)}〜${sjNo(s,q[q.length-1])}]` : sjName(s,i);
+    return `<button class="sj-chip ${f>=3?'done':''}" onclick="sjFix('${id}')"><b>${esc_(s.n)} ${esc_(nm)}</b><small>${m==='b'?'空欄':'きみ '+show(r.a[si],q,sp)}${SJ.show?` → 正解 ${show(s.a,q,sp)}`:''}</small><i>${'●'.repeat(f)}${'○'.repeat(3-f)}</i></button>`; };
   const T = same ? sjTargets(K) : [];
   return `<button class="sj-back" onclick="sjGo('home')">‹ もどる</button>
     <div class="sj-ver ${vc} ${SJ.fresh?'fresh':''}"><div class="sj-ape">🐵</div><small>${esc_(r.t)}</small><div class="sc">${r.p}<i>/ ${r.m}${r.m===r.n?'問':'点'}</i></div><h3>${vt}</h3><p>${vs}</p></div>
@@ -237,7 +264,7 @@ function sjNew(){
 }
 function sjEditOpen(id){
   const k = SJ.keys[id]; if(!k || !sjCanEdit(k)) return;
-  SJ.E = Object.assign(JSON.parse(JSON.stringify(k)), {isNew:false}); SJ.E.secs = SJ.E.secs.map(s=>({n:s.n, c:s.a.length, ch:s.ch, t:s.a, from:s.from||1, pt:s.pt, p:s.p||{}, link:s.link||{}}));
+  SJ.E = Object.assign(JSON.parse(JSON.stringify(k)), {isNew:false}); SJ.E.secs = SJ.E.secs.map(s=>({n:s.n, c:s.a.length, ch:s.ch, t:s.a, from:s.from||1, pt:s.pt, p:s.p||{}, link:s.link||{}, lb:s.lb, nn:s.nn}));
   SJ.detail = {}; SJ.msg = ''; SJ.pics.forEach(u=>URL.revokeObjectURL(u)); SJ.pics = []; sjGo('edit');
 }
 function sjTitle(E){ return E.cat==='英検' ? `英検${E.gr} ${kakoLong(E.round)}${E.day?' '+sjDay(E.round,E.day):''}` : E.cat==='入試' ? `${E.school.trim()} ${kakoLong(Number(E.year))} ${E.subj}` : E.title.trim(); }
@@ -281,7 +308,7 @@ function sjEdit(){
 }
 function sjDetail(s, i){
   const {t} = sjClean(s);
-  return `<div class="sj-det"><label class="sv-note">最初の番号 <input type="number" inputmode="numeric" min="1" value="${s.from||1}" onchange="sjS(${i},'from',this.value,true)"></label>${Array.from({length:s.c},(_,q)=>`<div class="sj-dr"><b>${sjNo(s,q)}</b><span class="${t[q]&&t[q]!=='?'?'':'no'}">${t[q]&&t[q]!=='?'?(t[q]==='-'?'−':esc_(t[q])):'？'}</span><input type="number" inputmode="decimal" min="0" step="any" aria-label="${sjNo(s,q)}番の点" placeholder="${s.pt!=null?s.pt:1}点" value="${(s.p||{})[q]!=null?s.p[q]:''}" onchange="sjQ(${i},${q},'p',this.value)">${q?`<select aria-label="${sjNo(s,q)}番のつながり" onchange="sjQ(${i},${q},'link',this.value)">${[['','ひとつずつ'],['k','前の問と完答'],['j','前の問と順不同']].map(([v,n])=>`<option value="${v}" ${((s.link||{})[q]||'')===v?'selected':''}>${n}</option>`).join('')}</select>`:'<i></i>'}</div>`).join('')}</div>`;
+  return `<div class="sj-det"><label class="sv-note">最初の番号 <input type="number" inputmode="numeric" min="1" value="${s.from||1}" onchange="sjS(${i},'from',this.value,true)"></label>${Array.from({length:s.c},(_,q)=>`<div class="sj-dr"><b>${esc_(sjName(s,q))}</b><span class="${t[q]&&t[q]!=='?'?'':'no'}">${t[q]&&t[q]!=='?'?(t[q]==='-'?'−':esc_(t[q])):'？'}</span><input type="number" inputmode="decimal" min="0" step="any" aria-label="${sjNo(s,q)}番の点" placeholder="${s.pt!=null?s.pt:1}点" value="${(s.p||{})[q]!=null?s.p[q]:''}" onchange="sjQ(${i},${q},'p',this.value)">${q?`<select aria-label="${sjNo(s,q)}番のつながり" onchange="sjQ(${i},${q},'link',this.value)">${[['','ひとつずつ'],['k','前の問と完答'],['j','前の問と順不同'],['s','前の問と同じ行(2つ以上えらぶ)']].map(([v,n])=>`<option value="${v}" ${((s.link||{})[q]||'')===v?'selected':''}>${n}</option>`).join('')}</select>`:'<i></i>'}</div>`).join('')}</div>`;
 }
 function sjDelSec(i){ if(SJ.E.secs[i].t && !confirm('この区分の答えを消しますか？')) return; SJ.E.secs.splice(i,1); SJ.detail = {}; sjDraw(); }
 async function sjSaveKey(btn){
@@ -293,7 +320,7 @@ async function sjSaveKey(btn){
     if(bad || t.length!==s.c || t.includes('?')) return showToast(`「${s.n}」の答えが問題数と合っていません`, 4000);
     const o = {n:s.n.trim()||'マーク', ch:s.ch, a:t.join('')}; if(s.from>1) o.from = s.from; if(s.pt!=null) o.pt = s.pt;
     const keep = x=>Object.fromEntries(Object.entries(x||{}).filter(([q])=>Number(q)<s.c)); const p = keep(s.p), l = keep(s.link);
-    if(Object.keys(p).length) o.p = p; if(Object.keys(l).length) o.link = l; secs.push(o); }
+    if(Object.keys(p).length) o.p = p; if(Object.keys(l).length) o.link = l; if(s.lb && s.lb.length===s.c){ o.lb = s.lb; if(s.nn) o.nn = 1; } secs.push(o); }
   btn.disabled = true; btn.textContent = '保存しています…';
   await sjLoad(true);   // ほかの人が先に入れていないか確かめる
   const id = !E.isNew ? E.id : E.cat==='英検' ? sjEikenId(E.gr, E.round, E.day) : 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -304,7 +331,7 @@ async function sjSaveKey(btn){
   if(E.isNew && old && !confirm('この過去問の答えは、もう入っています。入れかえますか？')) return back('保存をやめました');
   if(!E.isNew && old && !sjCanEdit(old)) return back('先生が確認ずみなので、直せません');
   const src = E.isNew ? null : old;
-  const o = {type:'kotae', v:1, id, cat:E.cat, title, sort:E.cat==='英検'?sjEikenSort(E.round,E.day):E.cat==='入試'?String(E.year):title, secs, by:src&&src.by?src.by:me?(me.nickname||me.name):'先生', byId:src&&src.byId?src.byId:me?me.id:'teacher', at:Date.now(), okT:sjTeacher()};
+  const o = {type:'kotae', v:1, id, cat:E.cat, title, sort:E.cat==='英検'?sjEikenSort(E.round,E.day):E.cat==='入試'?sjNyuSort(E.year,E.subj):title, secs, by:src&&src.by?src.by:me?(me.nickname||me.name):'先生', byId:src&&src.byId?src.byId:me?me.id:'teacher', at:Date.now(), okT:sjTeacher()};
   if(E.cat==='英検'){ o.gr = E.gr; o.round = E.round; if(E.day) o.day = E.day; } if(E.cat==='入試'){ o.school = E.school.trim(); o.year = Number(E.year); o.subj = E.subj; }
   if(!await sjPut(o)) return back('保存できませんでした。電波を確かめて、もう一度押してね');
   SJ.keys[id] = o; try{ localStorage.setItem('sj_keys', JSON.stringify(SJ.keys)); }catch(e){}
@@ -323,7 +350,7 @@ function sjPhoto(mode){
   inp.click();
 }
 async function sjRead(mode, files){
-  const secs = (mode==='ans' ? SJ.K.secs.map(s=>({n:s.n, from:s.from||1, count:s.a.length, choices:SJ_CH[s.ch]})) : SJ.E.secs.map(s=>({n:s.n, from:s.from||1, count:s.c, choices:SJ_CH[s.ch]})));
+  const secs = (mode==='ans' ? SJ.K.secs.map(s=>({n:s.n, from:s.from||1, count:sjRows(s).length, choices:SJ_CH[s.ch]})) : SJ.E.secs.map(s=>({n:s.n, from:s.from||1, count:s.c, choices:SJ_CH[s.ch]})));
   let got = 0, err = ''; const view = SJ.view, hold = mode==='ans' ? SJ.K : SJ.E;
   for(let k=0;k<files.length;k++){
     SJ.busy = `審判が写真を読んでいます…${files.length>1?`(${k+1}/${files.length}枚目)`:''}`; sjDraw();
@@ -344,9 +371,9 @@ async function sjRead(mode, files){
 function sjMergeAns(S){
   let n = 0;
   S.forEach(x=>{ const si = Number(x.i), s = SJ.K.secs[si]; if(!s) return; const ch = sjChars(s), low = (x.low||[]).map(Number);
-    Object.entries(x.a||{}).forEach(([q,v])=>{ const i = Number(q)-(s.from||1); v = String(v).normalize('NFKC').replace('−','-'); if(!(i>=0 && i<s.a.length)) return;
-      if(ch.includes(v)){ SJ.A[si][i] = v; n++; delete SJ.low[si+'-'+i]; } });
-    low.forEach(q=>{ const i = q-(s.from||1); if(i>=0 && i<s.a.length) SJ.low[si+'-'+i] = 1; }); });
+    Object.entries(x.a||{}).forEach(([q,v])=>{ const i = sjIdx(s, Number(q), s.a.length); v = String(v).normalize('NFKC').replace('−','-'); if(!(i>=0 && i<s.a.length)) return;
+      if(ch.includes(v) && sjGrp(s,i,s.a.length).length===1){ SJ.A[si][i] = v; n++; delete SJ.low[si+'-'+i]; } });
+    low.forEach(q=>{ const i = sjIdx(s, q, s.a.length); if(i>=0 && i<s.a.length) SJ.low[si+'-'+i] = 1; }); });
   return n;
 }
 function sjMergeKey(E, S){
@@ -385,6 +412,7 @@ function sjTeacherOpen(){ sdPane = 'mark'; SJ.view = 'home'; showView('study', n
 .sj-hist span{flex:1;min-width:0}.sj-hist b{display:block;font-size:14px}.sj-hist small{font-size:11px;color:var(--ink2)}.sj-hist em{font:700 20px var(--mono)}.sj-hist i{font-style:normal;font-size:12px;color:var(--ink2)}
 .sj-row{display:flex;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px solid var(--border)}.sj-row:nth-child(5n+1){border-bottom:2px solid #cfc9bc}.sj-row.low{background:#fff3bf}
 .sj-row .no{width:26px;text-align:right;font:700 14px var(--mono);flex:none}
+.sj-row.lb .no{width:62px;font-size:13px;line-height:1.3}.sj-row .no em{display:block;font:700 10px var(--font);color:var(--ink2)}
 .sj-row .bb{flex:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-evenly}
 .sj-row .bb button{width:36px;height:42px;border-radius:50%;border:1.5px solid #c98a8a;background:#fff;color:#a65555;font:700 15px var(--font);cursor:pointer;padding:0}
 .sj-row .bb button[aria-pressed=true]{background:#1c1a16;border-color:#1c1a16;color:#fff}
