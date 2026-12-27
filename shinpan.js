@@ -124,7 +124,7 @@ function sjDraw(){ const r = document.getElementById('sj-root'); if(r) r.innerHT
 function sjGo(v){ SJ.view = v; sjDraw(); window.scrollTo(0,0); }
 function sjPane(){ if(!SJ.keys || SJ.stale){ SJ.stale = false; setTimeout(()=>sjLoad(true), 0); } return `<div id="sj-root">${sjInner()}</div>`; }
 function sjInner(){
-  if(SJ.busy) return `<div class="sv-card sj-busy"><div class="sj-ape">🐵</div><b>${SJ.busy}</b><p class="sv-note">20〜40秒くらいかかります。このまま待っててね。</p></div>`;
+  if(SJ.busy) return `<div class="sv-card sj-busy"><div class="sj-ape">🐵</div><b>${SJ.busy}</b><p class="sv-note">20〜40秒くらいかかります。このまま待っててね。</p></div>`.replace('20〜40秒くらい', SJ.fast?'数秒':'20〜40秒くらい');
   return SJ.view==='take' && SJ.K ? sjTake() : SJ.view==='result' && SJ.rec ? sjResult() : SJ.view==='edit' && SJ.E ? sjEdit() : sjHome();
 }
 function sjHome(){
@@ -172,7 +172,7 @@ function sjTake(){
   const K = SJ.K;
   return `<button class="sj-back" onclick="sjGo('home')">‹ もどる</button>
     <div class="sv-card"><h3>${esc_(K.title)}</h3>
-      ${K.secs.some(s=>s.nn) ? '<p class="sv-note">塗った番号を、下をタップして入れてね。' : `<button class="sv-btn sj-wide" onclick="sjPhoto('ans')">📷 マークシートを写真で読みとる</button>
+      ${K.secs.some(s=>s.nn && !s.sheet) ? '<p class="sv-note">塗った番号を、下をタップして入れてね。' : `<button class="sv-btn sj-wide" onclick="sjPhoto('ans')">📷 マークシートを写真で読みとる</button>
       <p class="sv-note">写真がなくても、下をタップして入れられます。名前と受験番号は写さないでね。`}<br><b>🐒 = 勘で塗った問題。</b>正直に押すと、本当の実力がわかる。</p>
       ${K.secs.some(sjNumSec)?'<p class="sv-note"><b>数字がいくつかで1つの答えになる問題は、続けて打つだけ。</b>けたがそろうと、次の問題へ進みます。</p>':''}
       ${SJ.msg?`<p class="sj-warn">${SJ.msg}</p>`:''}${sjPics()}</div>
@@ -381,22 +381,55 @@ function sjPhoto(mode){
   inp.onchange = ()=>{ const f = [...(inp.files||[])].slice(0,4); if(f.length) sjRead(mode, f); };
   inp.click();
 }
+/* 解答番号1〜75のシートは、スマホの中だけで読む(omr.js。AIの混雑に左右されない) */
+async function sjOmr(K, file){
+  const url = URL.createObjectURL(file), img = await new Promise((ok,ng)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = ng; i.src = url; });
+  const k = Math.min(1, 2000/Math.max(img.width,img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+  const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+  const d = x.getImageData(0,0,c.width,c.height).data, g = new Uint8Array(c.width*c.height); for(let i=0;i<g.length;i++) g[i] = (d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
+  const R = omrSheet(g, c.width, c.height); if(!R.ok) return null;
+  const P = omrPick(R.rows), out = sjOmrFill(K, P);
+  x.lineWidth = 4; const w = Math.hypot(R.rows[0].c[1][0]-R.rows[0].c[0][0], R.rows[0].c[1][1]-R.rows[0].c[0][1])*.75;   // 読みとったマークに色をつけて見せる
+  P.forEach((p,i)=>{ if(!out.used.has(i+1)) return; x.strokeStyle = p.sure ? '#0a9d58' : '#e07b00'; p.m.forEach(v=>{ const q = R.rows[i].c[(Number(v)+9)%10]; x.beginPath(); x.arc(q[0],q[1],w,0,7); x.stroke(); }); });
+  out.pic = await new Promise(ok=>c.toBlob(b=>ok(URL.createObjectURL(b)),'image/jpeg',.8)); return out;
+}
+/* 解答番号 → 問。「2つ以上えらぶ」問が、1行にまとめて塗る形(one)か、1つずつ別の番号の形かは、塗られた番号から見分ける */
+function sjOmrMap(K, one){
+  const M = []; let no = 0; K.secs.forEach((s,si)=>{ if(!s.nn) no = (s.from||1)-1; sjRows(s).forEach(i=>{ const g = sjGrp(s,i,s.a.length); if(one) M.push({no:++no, si, g, i}); else g.forEach(j=>M.push({no:++no, si, g:[j], i, grp:g.length>1})); }); }); return M;
+}
+function sjOmrFill(K, P){
+  const A = sjOmrMap(K,true), Bm = sjOmrMap(K,false), nA = Math.max(...A.map(m=>m.no)), nB = Math.max(...Bm.map(m=>m.no));
+  let last = 0; P.forEach((p,i)=>{ if(p.m.length) last = i+1; });
+  const multi = A.some(m=>m.g.length>1 && P[m.no-1].m.length>1), sep = nB>nA && !multi && last>nA && last<=nB, unsure = nB>nA && !multi && !sep && last<nA;
+  const M = sep ? Bm : A, first = Math.min(999, ...A.filter(m=>m.g.length>1).map(m=>m.no)), used = new Set(); let n = 0;
+  M.forEach(m=>{ const s = K.secs[m.si], ch = sjChars(s), p = P[m.no-1]; used.add(m.no); if(!p) return;
+    const v = p.m.filter(c=>ch.includes(c)), ok = v.length===p.m.length && v.length>0 && v.length<=m.g.length;
+    m.g.forEach((j,k)=>{ SJ.A[m.si][j] = ok ? (v[k]||'') : ''; }); if(ok) n++;
+    const key = m.si+'-'+m.i, bad = !ok || (!p.sure && !(m.g.length>1 && v.length===m.g.length)) || (m.g.length>1 && v.length<m.g.length) || (unsure && m.no>=first);
+    if(bad) SJ.low[key] = 1; else if(!m.grp || m.g[0]===m.i) delete SJ.low[key]; });
+  return {n, used, unsure, over: last>Math.max(nA,nB)};
+}
 async function sjRead(mode, files){
   const secs = (mode==='ans' ? SJ.K.secs.map(s=>({n:s.n, from:s.from||1, count:sjRows(s).length, choices:s.sheet||SJ_CH[s.ch]})) : SJ.E.secs.map(s=>({n:s.n, from:s.from||1, count:s.c, choices:SJ_CH[s.ch]})));
-  let got = 0, err = ''; const view = SJ.view, hold = mode==='ans' ? SJ.K : SJ.E;
+  let got = 0, err = '', note = ''; const view = SJ.view, hold = mode==='ans' ? SJ.K : SJ.E;
   for(let k=0;k<files.length;k++){
-    SJ.busy = `審判が写真を読んでいます…${files.length>1?`(${k+1}/${files.length}枚目)`:''}`; sjDraw();
+    SJ.fast = mode==='ans' && hold.secs.some(s=>s.sheet); SJ.busy = `審判が写真を読んでいます…${files.length>1?`(${k+1}/${files.length}枚目)`:''}`; sjDraw();
+    if(mode==='ans' && typeof omrSheet!=='undefined'){
+      await new Promise(z=>setTimeout(z,40)); let o = null; try{ o = await sjOmr(hold, files[k]); }catch(e){ console.error(e); }
+      if(o){ got += o.n; SJ.pics.push(o.pic); if(o.over) note = 'この教科の問題数より後ろの番号にもマークがあります。教科や年度が合っているか確かめてね。'; else if(o.unsure) note = '2つ以上えらぶ問題の番号がはっきりしません。黄色のところを確かめてね。'; continue; }
+      if(hold.secs.some(s=>s.nn)){ err = 'シートの表を見つけられませんでした。3つの表がぜんぶ入るように、真上から撮ってみてね。'; break; }
+    }
     let r = null;
     try{
       const image = await shrinkImage(files[k], 2200);
-      for(let i=0;i<3;i++){ r = await api('readMark', {mode, image, mime:'image/jpeg', secs}); if(r && r.ok || !/high demand|overload|try again|unavailable|429|503|529/i.test(String(r && r.error || ''))) break; if(i<2) await new Promise(z=>setTimeout(z, 4000*(i+1))); }
+      for(let i=0;i<2;i++){ r = await api('readMark', {mode, image, mime:'image/jpeg', secs}); if(r && r.ok || !/high demand|overload|try again|unavailable|429|503|529/i.test(String(r && r.error || ''))) break; if(i<1) await new Promise(z=>setTimeout(z, 3000)); }
     }catch(e){ r = {ok:false, error:'写真を開けませんでした'}; }
     if(r && r.ok && Array.isArray(r.secs)){ const n = mode==='ans' ? sjMergeAns(r.secs) : sjMergeKey(hold, r.secs); if(n){ got += n; SJ.pics.push(URL.createObjectURL(files[k])); } }
-    else { const raw = String(r && r.error || ''); err = /unknown action/i.test(raw) ? '写真の読みとりは、先生がいま準備中です。下から手で入れれば、いますぐ採点できます。' : /high demand|overload|unavailable|429|503|529/i.test(raw) ? 'AIが混み合っています。少し待ってもう一度ためすか、手で入れてね。' : '読みとれませんでした。'+esc_(raw.slice(0,120)); break; }
+    else { const raw = String(r && r.error || ''); err = /unknown action/i.test(raw) ? '写真の読みとりは、先生がいま準備中です。下から手で入れれば、いますぐ採点できます。' : /high demand|overload|unavailable|429|503|529/i.test(raw) ? '写真を読むAIが混み合っていて、いまは読めません。下から手で入れるか、時間をおいてためしてね。' : '読みとれませんでした。'+esc_(raw.slice(0,120)); break; }
   }
-  SJ.busy = ''; SJ.view = view;
+  SJ.busy = ''; SJ.fast = false; SJ.view = view;
   const lo = Object.keys(SJ.low).length;
-  SJ.msg = err || (!got ? '答えを見つけられませんでした。明るいところで、真上から大きく撮ってみてね。' : `${got}問を読みとりました。AIも読みまちがえることがあるので、写真と見くらべてから進んでね。${mode==='ans'&&lo?`<b>黄色の${lo}問</b>は、とくに確かめてね。`:''}`);
+  SJ.msg = err || (!got ? '答えを見つけられませんでした。明るいところで、真上から大きく撮ってみてね。' : `${got}問を読みとりました。まちがえることもあるので、写真と見くらべてから進んでね。${mode==='ans'&&lo?`<b>黄色の${lo}問</b>は、空欄か、薄い・消しあとのある問題です。とくに確かめてね。`:''}${note}`);
   if(mode==='ans') sjDraft();
   sjDraw();
 }

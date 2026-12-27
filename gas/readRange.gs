@@ -109,7 +109,7 @@ function askPhoto_(b, prompt, maxTokens) {
         })
       });
       j = JSON.parse(res.getContentText() || '{}');
-      if (res.getResponseCode() !== 404) break;
+      if ([404, 429, 500, 503].indexOf(res.getResponseCode()) < 0) break;   // 使えない・混んでいるときは次のモデルへ
     }
     if (res.getResponseCode() !== 200) return { ok: false, error: 'AIの読みとりでエラー:' + ((j.error && j.error.message) || res.getResponseCode()) };
     text = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join('');
