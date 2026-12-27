@@ -1,0 +1,393 @@
+/* ============================================================
+   チンパン審判の儀 ― マークシート自己採点(英検・入試の過去問など)
+   「勘で塗るだけなら、チンパンジーでもできる。」
+   ・答え(正解)は塾のみんなで使い回す。学習データのシートに 'kotae_<id>' の行として1つずつ保存(GASの変更なし)
+   ・自分の結果は SD.marks(学習データ)に残す
+   ・写真の読みとりは GAS の readMark(gas/readRange.gs)。準備前でもタップで答えを入れれば採点できる
+   yariki_list.html から読みこむ。api / SD / sdSave / esc_ などは本体のものを使う
+   ============================================================ */
+const SJ_CH = {   // 選択肢の種類。1つの答え=1文字
+  '1〜4':'1234', '1〜3':'123', '1〜5':'12345', '1〜6':'123456', '1〜8':'12345678', '1〜9':'123456789', '0〜9':'0123456789',
+  'ア〜エ':'アイウエ', 'ア〜オ':'アイウエオ', 'ア〜ク':'アイウエオカキク', 'a〜d':'abcd', 'a〜e':'abcde', '数学(−と0〜9)':'-0123456789'
+};
+const SJ_CATS = ['英検','入試','模試・その他'];
+const SJ_MAXREC = 25;
+const SJ = {view:'home', cat:'英検', keys:null, err:'', K:null, A:[], G:[], low:{}, pics:[], rec:null, show:false, fresh:false, E:null, detail:{}, busy:''};
+
+function sjTeacher(){ try{ return localStorage.getItem('yariki_teacher_ok')==='1'; }catch(e){ return false; } }
+function sjMe(){ return typeof currentStudent!=='undefined' && currentStudent ? currentStudent : null; }
+function sjSD(){ const m = sjMe(); return m && SD && String(sdSid)===String(m.id) ? SD : null; }
+function sjChars(s){ return [...(SJ_CH[s.ch]||SJ_CH['1〜4'])]; }
+function sjNo(s, i){ return (s.from||1)+i; }
+
+/* ---------- 答えの読みこみ・保存 ---------- */
+async function sjLoad(force){
+  if(SJ.loading || (SJ.keys && !force)) return;
+  SJ.loading = true;
+  if(!SJ.keys){ try{ SJ.keys = JSON.parse(localStorage.getItem('sj_keys')||'null'); }catch(e){} }
+  const r = await api('getAllStudy', {});
+  SJ.loading = false;
+  if(r && r.ok && r.data){
+    const K = {};
+    Object.entries(r.data).forEach(([k,v])=>{ if(!k.startsWith('kotae_')) return; try{ const o = JSON.parse(v); if(o && o.type==='kotae' && !o.del) K[o.id] = o; }catch(e){} });
+    SJ.keys = K; SJ.err = '';
+    try{ localStorage.setItem('sj_keys', JSON.stringify(K)); }catch(e){}
+  } else { SJ.err = '答えの一覧を読みこめませんでした。電波を確かめて「↻」を押してね。'; if(!SJ.keys) SJ.keys = {}; SJ.stale = true; }
+  if(SJ.view==='home') sjDraw();
+}
+async function sjPut(o){
+  const r = await api('saveStudy', {studentId:'kotae_'+o.id, data: JSON.stringify(o)});
+  return !!(r && r.ok);
+}
+
+/* ---------- 採点 ----------
+   link[i]='k' … 前の問とセットで完答(配点は最初の問のもの) / 'j' … 前の問と順不同
+   正解が '*' の問は全員正解 */
+function sjUnits(s){
+  const U = [];
+  [...s.a].forEach((c,i)=>{ const l = (s.link||{})[i]; if(i && l) { const u = U[U.length-1]; u.q.push(i); u.t = l; } else U.push({q:[i], t:''}); });
+  return U;
+}
+function sjPt(s, i){ const v = (s.p||{})[i]; return v!=null ? v : (s.pt!=null ? s.pt : 1); }
+function sjGrade(K, A, G){
+  const R = {ok:0, n:0, pts:0, max:0, real:0, luck:0, blank:0, mk:[], secs:[], units:[]};
+  K.secs.forEach((s,si)=>{
+    const a = [...(A[si]||'')], g = [...(G[si]||'')], key = [...s.a], mk = [], S = {n:s.n, ok:0, cnt:0, pts:0, max:0}, ch = sjChars(s).length;
+    const add = (qs, ok, p)=>{
+      const luck = qs.some(i=>g[i]==='1'), blank = qs.every(i=>!a[i]||a[i]==='_');
+      S.cnt++; S.max += p; if(ok){ S.ok++; S.pts += p; if(luck) R.luck++; else R.real++; } else if(blank) R.blank++;
+      qs.forEach(i=>mk[i] = ok ? (luck?'l':'o') : (!a[i]||a[i]==='_') ? 'b' : 'x');
+      R.units.push({p, pr: qs.reduce((x,i)=>x*(key[i]==='*'?1:1/ch), 1)});
+    };
+    sjUnits(s).forEach(u=>{
+      if(u.t==='j'){
+        const rest = u.q.map(i=>key[i]);
+        u.q.forEach(i=>{ let j = rest.indexOf(a[i]); if(j<0 && a[i] && a[i]!=='_') j = rest.indexOf('*'); if(j>=0) rest.splice(j,1); add([i], j>=0, sjPt(s,i)); });
+      } else add(u.q, u.q.every(i=>key[i]==='*' || key[i]===a[i]), sjPt(s,u.q[0]));
+    });
+    R.mk.push(mk); R.secs.push(S); R.ok += S.ok; R.n += S.cnt; R.pts += S.pts; R.max += S.max;
+  });
+  return R;
+}
+/* チンパンジー100ぴきが、同じ試験を勘だけで塗ったら */
+function sjChimps(R){
+  let win = 0, sum = 0;
+  for(let c=0;c<100;c++){ let p = 0; R.units.forEach(u=>{ if(Math.random()<u.pr) p += u.p; }); sum += p; if(p>=R.pts) win++; }
+  return {win, avg: Math.round(sum/100*10)/10};
+}
+function sjVerdict(rec){
+  const pc = rec.m ? rec.p/rec.m : 0, w = rec.w;
+  if(pc===1) return ['満点', '審判も、ひれふした。', 'gold'];
+  if(w===0 && pc>=.8) return ['圧勝', '勘では、まず届かない点。学んだ人の点だ。', 'win'];
+  if(w===0) return ['人間の勝ち', '勘だけでは取れない点。まちがいを直せば、もっと差がつく。', 'win'];
+  if(w<=20) return ['ぎりぎり勝ち', `${w}ぴきに並ばれた。理由の言えるマルを、あと少しふやそう。`, 'near'];
+  return ['チンパンジーの勝ち', `${w}ぴきに並ばれた。ここからが本番。1問ずつ「なぜこの答えか」を言えるようにしよう。`, 'lose'];
+}
+
+/* ---------- 画面 ---------- */
+function sjDraw(){ const r = document.getElementById('sj-root'); if(r) r.innerHTML = sjInner(); }
+function sjGo(v){ SJ.view = v; sjDraw(); window.scrollTo(0,0); }
+function sjPane(){ if(!SJ.keys || SJ.stale){ SJ.stale = false; setTimeout(()=>sjLoad(true), 0); } return `<div id="sj-root">${sjInner()}</div>`; }
+function sjInner(){
+  if(SJ.busy) return `<div class="sv-card sj-busy"><div class="sj-ape">🐵</div><b>${SJ.busy}</b><p class="sv-note">20〜40秒くらいかかります。このまま待っててね。</p></div>`;
+  return SJ.view==='take' && SJ.K ? sjTake() : SJ.view==='result' && SJ.rec ? sjResult() : SJ.view==='edit' && SJ.E ? sjEdit() : sjHome();
+}
+function sjHome(){
+  const all = Object.values(SJ.keys||{}), L = all.filter(k=>k.cat===SJ.cat).sort((a,b)=>String(b.sort||b.title).localeCompare(String(a.sort||a.title),'ja',{numeric:true}));
+  const sd = sjSD(), M = (sd && sd.marks) || [], best = {}; M.forEach(m=>{ if(!best[m.k] || m.p>best[m.k].p) best[m.k] = m; });
+  const grp = {}; L.forEach(k=>{ const g = k.cat==='英検' ? k.gr : k.cat==='入試' ? k.school : 'そのほか'; (grp[g] = grp[g]||[]).push(k); });
+  return `<div class="sj-hero"><div class="sj-ape">🐵</div><div><h3>チンパン審判の儀</h3><p>勘で塗るだけなら、<br>チンパンジーでもできる。<br><b>理由の言えるマルが、きみのマルだ。</b></p></div></div>
+    <div class="sv-card"><h3>解いた過去問をえらぶ<span class="sub"><button class="sj-link" onclick="sjLoad(true)" aria-label="一覧を読みなおす">↻ 更新</button></span></h3>
+      <div class="sj-cats">${SJ_CATS.map(c=>`<button aria-pressed="${SJ.cat===c}" onclick="SJ.cat='${c}';sjDraw()">${c}<small>${all.filter(k=>k.cat===c).length}</small></button>`).join('')}</div>
+      ${SJ.err?`<p class="sj-warn">${SJ.err}</p>`:''}
+      ${!SJ.keys?'<p class="sv-note">読みこんでいます…</p>':''}
+      ${Object.entries(grp).map(([g,ks])=>`<div class="sj-grp">${esc_(g||'')}</div>${ks.map(k=>{ const b = best[k.id]; return `<div class="sj-key"><button class="go" onclick="sjStart('${k.id}')"><b>${esc_(k.title)}</b><small>${k.secs.map(s=>`${esc_(s.n)}${s.a.length}問`).join('・')}　${k.okT?'✓ 先生が確認ずみ':'先生の確認まち'}${b?`　最高 ${b.p}/${b.m}`:''}</small></button>${sjCanEdit(k)?`<button class="ed" onclick="sjEditOpen('${k.id}')">答えを直す</button>`:''}</div>`; }).join('')}`).join('')}
+      ${SJ.keys && !L.length ? `<p class="sv-note" style="padding:14px 0">まだ「${SJ.cat}」の答えが入っていません。だれかが一度入れれば、次からみんなが使えます。</p>`:''}
+      <button class="sv-add" onclick="sjNew()">＋ 新しい過去問の答えを入れる</button></div>
+    ${M.length?`<div class="sv-card"><h3>これまでの審判</h3>${M.map((m,i)=>`<button class="sj-hist" onclick="sjOpenRec(${i})"><span><b>${esc_(m.t)}</b><small>${sdLabel(sdKey(m.at))}　実力 ${m.r}・勘 ${m.ok-m.r}</small></span><em>${m.p}<i>/${m.m}</i></em></button>`).join('')}</div>`:''}
+    ${!sd?'<p class="sv-note">生徒でログインしていないので、採点はできますが結果は残りません。</p>':''}`;
+}
+function sjCanEdit(k){ const m = sjMe(); return sjTeacher() || (!k.okT && m && String(k.byId)===String(m.id)); }
+
+/* ---------- 答えを塗る ---------- */
+function sjDraftKey(){ const m = sjMe(); return `sj_draft_${m?m.id:'t'}_${SJ.K.id}`; }
+function sjStart(id){
+  const K = SJ.keys[id]; if(!K) return;
+  SJ.K = K; SJ.low = {}; SJ.pics.forEach(u=>URL.revokeObjectURL(u)); SJ.pics = []; SJ.msg = '';
+  SJ.A = K.secs.map(s=>[...s.a].map(()=>'')); SJ.G = K.secs.map(s=>[...s.a].map(()=>false));
+  try{ const d = JSON.parse(localStorage.getItem(sjDraftKey())||'null');
+    if(d) K.secs.forEach((s,si)=>[...s.a].forEach((c,i)=>{ const v = (d.A[si]||[])[i]; if(v && sjChars(s).includes(v)) SJ.A[si][i] = v; SJ.G[si][i] = !!(d.G[si]||[])[i]; })); }catch(e){}
+  sjGo('take');
+}
+function sjDraft(){ try{ localStorage.setItem(sjDraftKey(), JSON.stringify({A:SJ.A, G:SJ.G})); }catch(e){} }
+function sjCount(){ let n=0, d=0, g=0; SJ.A.forEach((a,si)=>a.forEach((v,i)=>{ n++; if(v) d++; if(SJ.G[si][i]) g++; })); return {n,d,g}; }
+function sjBar(){ const c = sjCount(); return `<span>答え <b>${c.d}</b>/${c.n}　🐒勘 <b>${c.g}</b></span>`; }
+function sjPics(){ return SJ.pics.length ? `<details class="sj-pics" open><summary>📷 とった写真とくらべる</summary>${SJ.pics.map(u=>`<img src="${u}" alt="とった写真">`).join('')}</details>` : ''; }
+function sjTake(){
+  const K = SJ.K;
+  return `<button class="sj-back" onclick="sjGo('home')">‹ もどる</button>
+    <div class="sv-card"><h3>${esc_(K.title)}</h3>
+      <button class="sv-btn sj-wide" onclick="sjPhoto('ans')">📷 マークシートを写真で読みとる</button>
+      <p class="sv-note">写真がなくても、下をタップして入れられます。名前と受験番号は写さないでね。<br><b>🐒 = 勘で塗った問題。</b>正直に押すと、本当の実力がわかる。</p>
+      ${SJ.msg?`<p class="sj-warn">${SJ.msg}</p>`:''}${sjPics()}</div>
+    ${K.secs.map((s,si)=>`<div class="sv-card sj-sheet"><h3>${esc_(s.n)}<span class="sub">${s.a.length}問</span></h3>${[...s.a].map((c,i)=>sjRow(s,si,i)).join('')}</div>`).join('')}
+    <div class="sj-foot"><div id="sj-bar">${sjBar()}</div><button class="sv-btn" onclick="sjJudge()">⚖ 審判を受ける</button></div>`;
+}
+function sjRow(s, si, i){
+  return `<div class="sj-row ${SJ.low[si+'-'+i]?'low':''}" id="sj-r-${si}-${i}"><span class="no">${sjNo(s,i)}</span><div class="bb">${sjChars(s).map(c=>`<button aria-label="${sjNo(s,i)}番 ${c}" aria-pressed="${SJ.A[si][i]===c}" onclick="sjSet(${si},${i},'${c}')">${c==='-'?'−':c}</button>`).join('')}</div><button class="kn" aria-label="${sjNo(s,i)}番 勘で塗った" aria-pressed="${SJ.G[si][i]}" onclick="sjKan(${si},${i})">🐒</button></div>`;
+}
+function sjRe(si, i){ const el = document.getElementById(`sj-r-${si}-${i}`); if(el) el.outerHTML = sjRow(SJ.K.secs[si], si, i); const b = document.getElementById('sj-bar'); if(b) b.innerHTML = sjBar(); sjDraft(); }
+function sjSet(si, i, c){ SJ.A[si][i] = SJ.A[si][i]===c ? '' : c; delete SJ.low[si+'-'+i]; sjRe(si,i); }
+function sjKan(si, i){ SJ.G[si][i] = !SJ.G[si][i]; sjRe(si,i); }
+function sjJudge(){
+  const c = sjCount();
+  if(!c.d){ showToast('まず答えを入れてね'); return; }
+  const lo = Object.keys(SJ.low).length;
+  if(lo && !confirm(`写真で読みとりにくかった問題が ${lo}問 あります(黄色)。このまま審判を受けますか？`)) return;
+  if(c.d<c.n && !confirm(`まだ答えのない問題が ${c.n-c.d}問 あります。空欄のまま審判を受けますか？`)) return;
+  const K = SJ.K, a = SJ.A.map(x=>x.map(v=>v||'_').join('')), g = SJ.G.map(x=>x.map(v=>v?'1':'0').join(''));
+  const R = sjGrade(K, a, g), ch = sjChimps(R);
+  const rec = {k:K.id, t:K.title, at:Date.now(), a, g, ok:R.ok, n:R.n, p:R.pts, m:R.max, r:R.real, w:ch.win, v:ch.avg, f:{}};
+  const sd = sjSD();
+  if(sd){ sd.marks = [rec, ...(sd.marks||[])].slice(0, SJ_MAXREC); sdSave(); }
+  try{ localStorage.removeItem(sjDraftKey()); }catch(e){}
+  SJ.rec = rec; SJ.show = false; SJ.fresh = true; sjGo('result'); SJ.fresh = false;
+}
+
+/* ---------- 審判の結果 ---------- */
+function sjOpenRec(i){ const sd = sjSD(); if(!sd) return; SJ.rec = sd.marks[i]; SJ.show = false; SJ.K = (SJ.keys||{})[SJ.rec.k] || null; sjGo('result'); }
+function sjResult(){
+  const r = SJ.rec, K = (SJ.keys||{})[r.k] || SJ.K, [vt, vs, vc] = sjVerdict(r);
+  const same = K && K.id===r.k && K.secs.length===r.a.length && K.secs.every((s,i)=>s.a.length===r.a[i].length);
+  const R = same ? sjGrade(K, r.a, r.g) : null, changed = R && (R.pts!==r.p || R.max!==r.m);
+  const wrong = [], luck = [];
+  if(R) K.secs.forEach((s,si)=>R.mk[si].forEach((m,i)=>{ if(m==='x'||m==='b') wrong.push([si,i,m]); else if(m==='l') luck.push([si,i,m]); }));
+  const chip = ([si,i,m])=>{ const s = K.secs[si], id = si+'-'+i, f = (r.f||{})[id]||0, mine = r.a[si][i];
+    return `<button class="sj-chip ${f>=3?'done':''}" onclick="sjFix('${id}')"><b>${esc_(s.n)} ${sjNo(s,i)}</b><small>${m==='b'?'空欄':'きみ '+(mine==='-'?'−':mine)}${SJ.show?` → 正解 ${s.a[i]==='*'?'全員':s.a[i]==='-'?'−':s.a[i]}`:''}</small><i>${'●'.repeat(f)}${'○'.repeat(3-f)}</i></button>`; };
+  const T = same ? sjTargets(K) : [];
+  return `<button class="sj-back" onclick="sjGo('home')">‹ もどる</button>
+    <div class="sj-ver ${vc} ${SJ.fresh?'fresh':''}"><div class="sj-ape">🐵</div><small>${esc_(r.t)}</small><div class="sc">${r.p}<i>/ ${r.m}${r.m===r.n?'問':'点'}</i></div><h3>${vt}</h3><p>${vs}</p></div>
+    <div class="sv-card"><h3>きみ と チンパンジー</h3>
+      ${[['きみ',r.p,'me'],['チンパンジー',r.v,'ap']].map(([n,v,c])=>`<div class="sj-cmp ${c}"><span>${n}</span><i><i style="width:${r.m?Math.min(100,v/r.m*100):0}%"></i></i><b>${v}</b></div>`).join('')}
+      <p class="sv-note">チンパンジー100ぴきが勘だけで塗ったときの平均。きみ以上の点を取ったのは <b>${r.w}ぴき</b>。</p>
+      <div class="sj-mix"><div><b>${r.r}</b><span>実力のマル</span></div><div class="l"><b>${r.ok-r.r}</b><span>🐒 勘のマル</span></div><div class="x"><b>${r.n-r.ok}</b><span>まちがい・空欄</span></div></div>
+      ${R && K.secs.length>1 ? `<div class="sj-secs">${R.secs.map(s=>`<span>${esc_(s.n)} <b>${s.ok}</b>/${s.cnt}問</span>`).join('')}</div>`:''}
+      ${K && !K.okT ? '<p class="sj-warn">この答えは、まだ先生の確認まちです。「あれ？」と思ったら先生に聞いてね。</p>':''}
+      ${changed ? `<p class="sj-warn">採点のあとで答えが直されました。今の答えだと ${R.pts}/${R.max}。<button class="sj-link" onclick="sjReGrade()">この点に直す</button></p>`:''}
+      ${T.length?`<button class="sv-btn sj-wide" onclick="sjToGate()">⛩ 登竜門の表に点数を入れる</button>`:''}</div>
+    ${!R?'<p class="sv-note">この過去問の答えが見つからないので、まちがえた番号は出せません。</p>':`<div class="sv-card"><h3>弱点の直し<span class="sub"><button class="sj-link" onclick="SJ.show=!SJ.show;sjDraw()">${SJ.show?'正解をかくす':'正解を見る'}</button></span></h3>
+      ${wrong.length+luck.length?`<p class="sv-note">正解を見る前に、もう一度解いてみよう。直したらタップ。<b>3回で完了。</b></p>`:'<p>直すところなし。おみごと！</p>'}
+      ${wrong.length?`<div class="sj-grp">まちがい・空欄</div><div class="sj-chips">${wrong.map(chip).join('')}</div>`:''}
+      ${luck.length?`<div class="sj-grp">🐒 勘で当たった問題(理由を言えるようにしよう)</div><div class="sj-chips">${luck.map(chip).join('')}</div>`:''}</div>`}
+    ${same?`<button class="sv-add" onclick="sjStart('${K.id}')">もう一度この過去問に挑戦する</button>`:''}`;
+}
+function sjFix(id){ const r = SJ.rec; r.f = r.f||{}; r.f[id] = ((r.f[id]||0)+1)%4; if(!r.f[id]) delete r.f[id]; if(sjSD()) sdSave(); sjDraw(); }
+function sjReGrade(){ const r = SJ.rec, K = SJ.keys[r.k], R = sjGrade(K, r.a, r.g), c = sjChimps(R); Object.assign(r, {ok:R.ok, n:R.n, p:R.pts, m:R.max, r:R.real, w:c.win, v:c.avg}); if(sjSD()) sdSave(); sjDraw(); }
+
+/* 登竜門の「年度×教科」「回×科目」の表に点数を入れる */
+function sjTargets(K){
+  const sd = sjSD(); if(!sd) return [];
+  const out = [];
+  (sd.targets||[]).filter(t=>isKako(t) && t.kako).forEach(t=>{ const k = t.kako;
+    if(K.cat==='英検' && t.kind==='検定' && (k.ex||'英検')==='英検' && k.gr===K.gr && k.years.map(String).includes(K.round)) K.secs.forEach((s,si)=>{ if(k.subs.includes(s.n)) out.push({t, key:K.round+'|'+s.n, si}); });
+    if(K.cat==='入試' && t.kind==='入試対策' && k.years.map(String).includes(String(K.year)) && k.subs.includes(K.subj)) out.push({t, key:K.year+'|'+K.subj, si:null});
+  });
+  return out;
+}
+function sjToGate(){
+  const r = SJ.rec, K = SJ.keys[r.k], R = sjGrade(K, r.a, r.g), T = sjTargets(K);
+  const val = x=>x.si==null ? R.pts : R.secs[x.si].pts;
+  const cur = x=>kakoDone(x.t.kako, kakoLap(x.t.kako));
+  const over = T.filter(x=>typeof cur(x)[x.key]==='number' && cur(x)[x.key]!==val(x));
+  if(over.length && !confirm('もう点数が入っているマスがあります。今回の点数に入れかえますか？')) return;
+  T.forEach(x=>{ cur(x)[x.key] = val(x); });
+  sdSave(); showToast(`⛩ 登竜門の表に ${T.length}マス入れました！`);
+}
+
+/* ---------- 答え(正解)を入れる ---------- */
+function sjEikenSecs(gr, y){   // 級ごとの問題数。2024年度にリーディングの数が変わった級がある。数は画面で直せる
+  const n = y>=2024, R = {'5級':25,'4級':35,'3級':30,'準2級':n?29:37,'準2級プラス':31,'2級':n?31:38,'準1級':n?31:41,'1級':n?35:41}[gr]||30;
+  const L = {'5級':25,'準1級':29,'1級':27}[gr]||30;
+  return [{n:'リーディング', c:R, ch:'1〜4', t:''}, {n:'リスニング', c:L, ch:'1〜4', t:''}];
+}
+function sjNew(){
+  if(!sjMe() && !sjTeacher()) return;
+  const E = {cat:SJ.cat, gr:'3級', round:kenteiRounds('英検')[0], school:'', year:String(kakoLatest()), subj:'英語', title:'', secs:[], isNew:true};
+  if(E.cat==='英検') E.secs = sjEikenSecs(E.gr, parseInt(E.round,10)); else E.secs = [{n:'マーク', c:30, ch:'1〜4', t:''}];
+  SJ.E = E; SJ.detail = {}; SJ.msg = ''; SJ.pics.forEach(u=>URL.revokeObjectURL(u)); SJ.pics = []; sjGo('edit');
+}
+function sjEditOpen(id){
+  const k = SJ.keys[id]; if(!k || !sjCanEdit(k)) return;
+  SJ.E = Object.assign(JSON.parse(JSON.stringify(k)), {isNew:false}); SJ.E.secs = SJ.E.secs.map(s=>({n:s.n, c:s.a.length, ch:s.ch, t:s.a, from:s.from||1, pt:s.pt, p:s.p||{}, link:s.link||{}}));
+  SJ.detail = {}; SJ.msg = ''; SJ.pics.forEach(u=>URL.revokeObjectURL(u)); SJ.pics = []; sjGo('edit');
+}
+function sjTitle(E){ return E.cat==='英検' ? `英検${E.gr} ${kakoLong(E.round)}` : E.cat==='入試' ? `${E.school.trim()} ${kakoLong(Number(E.year))} ${E.subj}` : E.title.trim(); }
+/* 打ちこんだ答えを1文字ずつの答えにそろえる(空白・改行・点は無視、全角や①も数字に) */
+function sjClean(s){
+  const ch = sjChars(s); let bad = '';
+  const t = [...String(s.t||'').replace(/[①-⑨]/g, c=>String(c.charCodeAt(0)-0x245F)).normalize('NFKC').replace(/[−–—ー‐]/g,'-')].map(c=>/[ａ-ｚa-z]/i.test(c)?c.toLowerCase():c)
+    .filter(c=>{ if(/[\s,.、。・()]/.test(c)) return false; if(ch.includes(c) || c==='*' || c==='?') return true; bad += c; return false; });
+  return {t, bad};
+}
+function sjSecInfo(s){ const {t, bad} = sjClean(s), n = t.filter(c=>c!=='?').length, over = t.length - s.c;
+  return bad ? `<em>「${esc_([...new Set(bad)].slice(0,5).join(''))}」は「${s.ch}」にない文字です</em>` : over>0 ? `<em>${over}文字多いです(問題数 ${s.c})</em>` : n===s.c ? `<b>✓ ${n} / ${s.c}問 そろった</b>` : `${n} / ${s.c}問`; }
+function sjE(k, v){ const E = SJ.E; E[k] = v; if(E.cat==='英検' && (k==='gr'||k==='round') && E.secs.every(s=>!s.t)) E.secs = sjEikenSecs(E.gr, parseInt(E.round,10)); sjDraw(); }
+function sjECat(c){ SJ.cat = c; sjNew(); }
+function sjS(i, k, v, redraw){ const s = SJ.E.secs[i]; if(k==='c') v = Math.max(1, Math.min(120, parseInt(v,10)||1)); if(k==='from') v = Math.max(1, parseInt(v,10)||1); if(k==='pt') v = v==='' ? null : Math.max(0, Number(v)||0); s[k] = v;
+  if(redraw) sjDraw(); else { const el = document.getElementById('sj-i-'+i); if(el) el.innerHTML = sjSecInfo(s); } }
+function sjQ(i, q, k, v){ const s = SJ.E.secs[i]; s[k] = s[k]||{}; if(v==='') delete s[k][q]; else s[k][q] = k==='p' ? Math.max(0, Number(v)||0) : v; }
+function sjEdit(){
+  const E = SJ.E, sel = (k, L, f)=>`<select onchange="sjE('${k}',this.value)">${L.map(x=>`<option value="${esc_(x)}" ${String(E[k])===String(x)?'selected':''}>${esc_(f?f(x):x)}</option>`).join('')}</select>`;
+  const dis = E.isNew ? '' : 'style="pointer-events:none;opacity:.6"';
+  return `<button class="sj-back" onclick="sjGo('home')">‹ やめる</button>
+    <div class="sv-card"><h3>${E.isNew?'新しい過去問の答えを入れる':'答えを直す'}</h3>
+      <div ${dis}><div class="sj-cats">${SJ_CATS.map(c=>`<button aria-pressed="${E.cat===c}" onclick="sjECat('${c}')">${c}</button>`).join('')}</div>
+      <div class="sj-form">${E.cat==='英検' ? `<label>級${sel('gr', KENTEI['英検'].gr)}</label><label>回${sel('round', [...new Set([E.round, ...kenteiRounds('英検')])], kakoLong)}</label>`
+        : E.cat==='入試' ? `<label class="w">学校の名前<input value="${esc_(E.school)}" placeholder="例:〇〇高校 学業特待" maxlength="30" oninput="SJ.E.school=this.value"></label><label>年度${sel('year', [...new Set([String(E.year), ...Array.from({length:10},(_,i)=>String(kakoLatest()-i))])], y=>kakoLong(Number(y)))}</label><label>教科${sel('subj', ['英語','数学','国語','理科','社会'])}</label>`
+        : `<label class="w">名前<input value="${esc_(E.title)}" placeholder="例:統一テスト 11月 英語" maxlength="40" oninput="SJ.E.title=this.value"></label>`}</div></div>
+      <button class="sv-btn sj-wide" onclick="sjPhoto('key')">📷 正解表を写真で読みとる</button>
+      <p class="sv-note">写真がないときは、下に「3142…」と続けて打てばOK。全員正解の問題は * を入れます。</p>
+      ${SJ.msg?`<p class="sj-warn">${SJ.msg}</p>`:''}${sjPics()}</div>
+    ${E.secs.map((s,i)=>`<div class="sv-card"><h3><input class="sj-sn" aria-label="区分の名前" value="${esc_(s.n)}" maxlength="12" oninput="SJ.E.secs[${i}].n=this.value">${E.secs.length>1?`<span class="sub"><button class="sj-link" onclick="sjDelSec(${i})">消す</button></span>`:''}</h3>
+      <div class="sj-form three"><label>問題数<input type="number" inputmode="numeric" min="1" max="120" value="${s.c}" onchange="sjS(${i},'c',this.value,true)"></label>
+        <label>選択肢<select onchange="sjS(${i},'ch',this.value,true)">${Object.keys(SJ_CH).map(c=>`<option ${c===s.ch?'selected':''}>${c}</option>`).join('')}</select></label>
+        <label>1問の点<input type="number" inputmode="decimal" min="0" step="any" placeholder="1" value="${s.pt!=null?s.pt:''}" onchange="sjS(${i},'pt',this.value,true)"></label></div>
+      <textarea class="sj-ta" rows="3" aria-label="${esc_(s.n)}の正解" placeholder="正解を続けて入れる(例:3142 1324 …)" oninput="sjS(${i},'t',this.value)">${esc_(s.t)}</textarea>
+      <div class="sj-info" id="sj-i-${i}">${sjSecInfo(s)}</div>
+      <button class="sj-link" onclick="SJ.detail[${i}]=!SJ.detail[${i}];sjDraw()">${SJ.detail[i]?'▲ とじる':'▼ 1問ずつ確かめる・配点・完答・順不同'}</button>
+      ${SJ.detail[i]?sjDetail(s,i):''}</div>`).join('')}
+    <button class="sv-add" onclick="SJ.E.secs.push({n:'大問'+(SJ.E.secs.length+1), c:10, ch:SJ.E.secs[SJ.E.secs.length-1].ch, t:''});sjDraw()">＋ 区分を足す(大問ごとに分けたいとき)</button>
+    <button class="sv-btn sj-wide" style="margin-top:14px" onclick="sjSaveKey(this)">この答えを保存して、みんなで使う</button>
+    ${!E.isNew && sjTeacher()?`<button class="sv-btn ghost sj-wide" onclick="sjDelKey()">この過去問を一覧から消す</button>`:''}`;
+}
+function sjDetail(s, i){
+  const {t} = sjClean(s);
+  return `<div class="sj-det"><label class="sv-note">最初の番号 <input type="number" inputmode="numeric" min="1" value="${s.from||1}" onchange="sjS(${i},'from',this.value,true)"></label>${Array.from({length:s.c},(_,q)=>`<div class="sj-dr"><b>${sjNo(s,q)}</b><span class="${t[q]&&t[q]!=='?'?'':'no'}">${t[q]&&t[q]!=='?'?(t[q]==='-'?'−':esc_(t[q])):'？'}</span><input type="number" inputmode="decimal" min="0" step="any" aria-label="${sjNo(s,q)}番の点" placeholder="${s.pt!=null?s.pt:1}点" value="${(s.p||{})[q]!=null?s.p[q]:''}" onchange="sjQ(${i},${q},'p',this.value)">${q?`<select aria-label="${sjNo(s,q)}番のつながり" onchange="sjQ(${i},${q},'link',this.value)">${[['','ひとつずつ'],['k','前の問と完答'],['j','前の問と順不同']].map(([v,n])=>`<option value="${v}" ${((s.link||{})[q]||'')===v?'selected':''}>${n}</option>`).join('')}</select>`:'<i></i>'}</div>`).join('')}</div>`;
+}
+function sjDelSec(i){ if(SJ.E.secs[i].t && !confirm('この区分の答えを消しますか？')) return; SJ.E.secs.splice(i,1); SJ.detail = {}; sjDraw(); }
+async function sjSaveKey(btn){
+  const E = SJ.E, me = sjMe(), title = sjTitle(E);
+  if(E.cat==='入試' && !E.school.trim()) return showToast('学校の名前を入れてね');
+  if(!title) return showToast('名前を入れてね');
+  const secs = [];
+  for(const s of E.secs){ const {t, bad} = sjClean(s);
+    if(bad || t.length!==s.c || t.includes('?')) return showToast(`「${s.n}」の答えが問題数と合っていません`, 4000);
+    const o = {n:s.n.trim()||'マーク', ch:s.ch, a:t.join('')}; if(s.from>1) o.from = s.from; if(s.pt!=null) o.pt = s.pt;
+    const keep = x=>Object.fromEntries(Object.entries(x||{}).filter(([q])=>Number(q)<s.c)); const p = keep(s.p), l = keep(s.link);
+    if(Object.keys(p).length) o.p = p; if(Object.keys(l).length) o.link = l; secs.push(o); }
+  btn.disabled = true; btn.textContent = '保存しています…';
+  await sjLoad(true);   // ほかの人が先に入れていないか確かめる
+  const id = !E.isNew ? E.id : E.cat==='英検' ? `eiken-${KENTEI['英検'].gr.indexOf(E.gr)}-${E.round}` : 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const old = SJ.keys[id];
+  const back = m=>{ btn.disabled = false; btn.textContent = 'この答えを保存して、みんなで使う'; showToast(m, 4500); };
+  if(SJ.err) return back('いま塾のデータにつながりません。電波を確かめて、もう一度押してね');
+  if(E.isNew && old && !sjCanEdit(old)) return back('この過去問の答えは、もう入っています。一覧から使えるよ');
+  if(E.isNew && old && !confirm('この過去問の答えは、もう入っています。入れかえますか？')) return back('保存をやめました');
+  if(!E.isNew && old && !sjCanEdit(old)) return back('先生が確認ずみなので、直せません');
+  const src = E.isNew ? null : old;
+  const o = {type:'kotae', v:1, id, cat:E.cat, title, sort:E.cat==='英検'?E.round:E.cat==='入試'?String(E.year):title, secs, by:src?src.by:me?(me.nickname||me.name):'先生', byId:src?src.byId:me?me.id:'teacher', at:Date.now(), okT:sjTeacher()};
+  if(E.cat==='英検'){ o.gr = E.gr; o.round = E.round; } if(E.cat==='入試'){ o.school = E.school.trim(); o.year = Number(E.year); o.subj = E.subj; }
+  if(!await sjPut(o)) return back('保存できませんでした。電波を確かめて、もう一度押してね');
+  SJ.keys[id] = o; try{ localStorage.setItem('sj_keys', JSON.stringify(SJ.keys)); }catch(e){}
+  SJ.cat = E.cat; SJ.E = null; sjGo('home'); showToast('🐵 答えを保存しました。みんなが使えます！');
+}
+async function sjDelKey(){
+  const E = SJ.E; if(!confirm(`「${sjTitle(E)}」を一覧から消しますか？`)) return;
+  if(!await sjPut({type:'kotae', id:E.id, del:true, at:Date.now()})) return showToast('消せませんでした');
+  delete SJ.keys[E.id]; try{ localStorage.setItem('sj_keys', JSON.stringify(SJ.keys)); }catch(e){} SJ.E = null; sjGo('home');
+}
+
+/* ---------- 写真の読みとり ---------- */
+function sjPhoto(mode){
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+  inp.onchange = ()=>{ const f = [...(inp.files||[])].slice(0,4); if(f.length) sjRead(mode, f); };
+  inp.click();
+}
+async function sjRead(mode, files){
+  const secs = (mode==='ans' ? SJ.K.secs.map(s=>({n:s.n, from:s.from||1, count:s.a.length, choices:SJ_CH[s.ch]})) : SJ.E.secs.map(s=>({n:s.n, from:s.from||1, count:s.c, choices:SJ_CH[s.ch]})));
+  let got = 0, err = ''; const view = SJ.view, hold = mode==='ans' ? SJ.K : SJ.E;
+  for(let k=0;k<files.length;k++){
+    SJ.busy = `審判が写真を読んでいます…${files.length>1?`(${k+1}/${files.length}枚目)`:''}`; sjDraw();
+    let r = null;
+    try{
+      const image = await shrinkImage(files[k], 2200);
+      for(let i=0;i<3;i++){ r = await api('readMark', {mode, image, mime:'image/jpeg', secs}); if(r && r.ok || !/high demand|overload|try again|unavailable|429|503|529/i.test(String(r && r.error || ''))) break; if(i<2) await new Promise(z=>setTimeout(z, 4000*(i+1))); }
+    }catch(e){ r = {ok:false, error:'写真を開けませんでした'}; }
+    if(r && r.ok && Array.isArray(r.secs)){ const n = mode==='ans' ? sjMergeAns(r.secs) : sjMergeKey(hold, r.secs); if(n){ got += n; SJ.pics.push(URL.createObjectURL(files[k])); } }
+    else { const raw = String(r && r.error || ''); err = /unknown action/i.test(raw) ? '写真の読みとりは、先生がいま準備中です。下から手で入れれば、いますぐ採点できます。' : /high demand|overload|unavailable|429|503|529/i.test(raw) ? 'AIが混み合っています。少し待ってもう一度ためすか、手で入れてね。' : '読みとれませんでした。'+esc_(raw.slice(0,120)); break; }
+  }
+  SJ.busy = ''; SJ.view = view;
+  const lo = Object.keys(SJ.low).length;
+  SJ.msg = err || (!got ? '答えを見つけられませんでした。明るいところで、真上から大きく撮ってみてね。' : `${got}問を読みとりました。AIも読みまちがえることがあるので、写真と見くらべてから進んでね。${mode==='ans'&&lo?`<b>黄色の${lo}問</b>は、とくに確かめてね。`:''}`);
+  if(mode==='ans') sjDraft();
+  sjDraw();
+}
+function sjMergeAns(S){
+  let n = 0;
+  S.forEach(x=>{ const si = Number(x.i), s = SJ.K.secs[si]; if(!s) return; const ch = sjChars(s), low = (x.low||[]).map(Number);
+    Object.entries(x.a||{}).forEach(([q,v])=>{ const i = Number(q)-(s.from||1); v = String(v).normalize('NFKC').replace('−','-'); if(!(i>=0 && i<s.a.length)) return;
+      if(ch.includes(v)){ SJ.A[si][i] = v; n++; delete SJ.low[si+'-'+i]; } });
+    low.forEach(q=>{ const i = q-(s.from||1); if(i>=0 && i<s.a.length) SJ.low[si+'-'+i] = 1; }); });
+  return n;
+}
+function sjMergeKey(E, S){
+  let n = 0;
+  S.forEach(x=>{ const s = E.secs[Number(x.i)]; if(!s) return; const ch = sjChars(s), t = sjClean(s).t, from = s.from||1;
+    const qs = Object.keys(x.a||{}).map(Number).filter(q=>q>=from && q<from+120); if(!qs.length) return;
+    s.c = Math.max(s.c, Math.max(...qs)-from+1);
+    while(t.length<s.c) t.push('?');
+    qs.forEach(q=>{ const v = String(x.a[q]).normalize('NFKC').replace('−','-'); if(ch.includes(v) || v==='*'){ t[q-from] = v; n++; } });
+    s.t = t.join('').replace(/(.{5})/g,'$1 ').trim();
+    Object.entries(x.p||{}).forEach(([q,v])=>{ const i = Number(q)-from; if(i>=0 && i<s.c && Number(v)>0){ s.p = s.p||{}; s.p[i] = Number(v); } }); });
+  E.secs.forEach((s,i)=>{ if(s.t) SJ.detail[i] = true; });
+  return n;
+}
+
+/* ---------- 先生の画面(生徒カードの中) ---------- */
+function sjSummary(d){ const M = (d && d.marks)||[]; return M.length ? `<div class="sd-tg">${M.slice(0,3).map(m=>`<div><span>🐵 ${esc_(m.t)}</span><span class="n" style="margin-left:auto">${m.p}/${m.m}(実力${m.r}・勘${m.ok-m.r}) ・${sdLabel(sdKey(m.at))}</span></div>`).join('')}</div>` : ''; }
+function sjTeacherOpen(){ sdPane = 'mark'; SJ.view = 'home'; showView('study', null); window.scrollTo(0,0); }
+
+(function(){ const st = document.createElement('style'); st.textContent = `
+.sj-hero{display:flex;gap:14px;align-items:center;background:#1c1a16;color:#fff;border-radius:var(--radius);padding:18px 16px;margin-bottom:14px}
+.sj-hero h3{font-size:21px;font-weight:900;color:#ffd166;margin-bottom:4px}.sj-hero p{font-size:13px;line-height:1.7}
+.sj-ape{font-size:50px;line-height:1}
+.sj-cats{display:flex;gap:6px;margin-bottom:10px}.sj-cats button{flex:1;padding:10px 4px;border-radius:10px;border:1.5px solid var(--border);background:#fff;font:800 13px var(--font);color:var(--ink2);cursor:pointer}
+.sj-cats button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}.sj-cats small{margin-left:5px;opacity:.7}
+.sj-grp{font-size:12px;font-weight:900;color:var(--ink2);margin:14px 0 6px}
+.sj-key{display:flex;gap:8px;border-bottom:1px solid var(--border)}.sj-key button{background:none;border:none;font-family:var(--font);cursor:pointer;color:var(--ink)}
+.sj-key .go{flex:1;text-align:left;padding:12px 0;min-width:0}.sj-key .go b{display:block;font-size:15px}.sj-key .go small{font-size:11px;color:var(--ink2);line-height:1.6}
+.sj-key .ed{font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap}
+.sj-link{background:none;border:none;padding:8px 0;font:700 12px var(--font);color:var(--accent);text-decoration:underline;cursor:pointer}
+.sj-back{background:none;border:none;font:800 14px var(--font);color:var(--ink2);padding:4px 0 12px;cursor:pointer}
+.sj-warn{background:var(--warn-light);color:#7c4a03;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin:10px 0}
+.sj-wide{width:100%;margin:8px 0}
+.sj-hist{display:flex;width:100%;align-items:center;gap:10px;background:none;border:none;border-bottom:1px solid var(--border);padding:11px 0;font-family:var(--font);text-align:left;color:var(--ink);cursor:pointer}
+.sj-hist span{flex:1;min-width:0}.sj-hist b{display:block;font-size:14px}.sj-hist small{font-size:11px;color:var(--ink2)}.sj-hist em{font:700 20px var(--mono)}.sj-hist i{font-style:normal;font-size:12px;color:var(--ink2)}
+.sj-row{display:flex;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px solid var(--border)}.sj-row:nth-child(5n+1){border-bottom:2px solid #cfc9bc}.sj-row.low{background:#fff3bf}
+.sj-row .no{width:26px;text-align:right;font:700 14px var(--mono);flex:none}
+.sj-row .bb{flex:1;display:flex;flex-wrap:wrap;gap:6px;justify-content:space-evenly}
+.sj-row .bb button{width:36px;height:42px;border-radius:50%;border:1.5px solid #c98a8a;background:#fff;color:#a65555;font:700 15px var(--font);cursor:pointer;padding:0}
+.sj-row .bb button[aria-pressed=true]{background:#1c1a16;border-color:#1c1a16;color:#fff}
+.sj-row .kn{width:42px;height:42px;flex:none;border-radius:10px;border:1.5px solid var(--border);background:#fff;font-size:20px;cursor:pointer;filter:grayscale(1);opacity:.4;padding:0}
+.sj-row .kn[aria-pressed=true]{filter:none;opacity:1;background:var(--warn-light);border-color:var(--warn)}
+.sj-foot{position:sticky;bottom:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));font-size:13px;box-shadow:0 -4px 14px rgba(0,0,0,.08)}
+.sj-pics summary{font-weight:800;font-size:13px;padding:8px 0;cursor:pointer}.sj-pics img{width:100%;border-radius:8px;margin-bottom:6px;display:block}
+.sj-ver{text-align:center;border-radius:var(--radius);padding:22px 16px;margin-bottom:14px;background:#1c1a16;color:#fff}
+.sj-ver small{display:block;margin-top:8px;font-size:12px;opacity:.8}.sj-ver .sc{font:700 54px/1.15 var(--mono)}.sj-ver .sc i{font-style:normal;font-size:18px;opacity:.8;margin-left:6px}
+.sj-ver h3{font-size:25px;font-weight:900;color:#ffd166;margin:4px 0}.sj-ver.near h3{color:#fdba74}.sj-ver.lose h3{color:#fca5a5}.sj-ver p{font-size:13px;line-height:1.7}
+.sj-ver.fresh .sj-ape{animation:sjA .5s ease-in-out 3}.sj-ver.fresh .sc,.sj-ver.fresh h3,.sj-ver.fresh p{animation:sjB .45s 1.5s both}
+@keyframes sjA{50%{transform:translateY(-10px) rotate(8deg)}}@keyframes sjB{from{opacity:0;transform:scale(1.5)}}
+@media(prefers-reduced-motion:reduce){.sj-ver.fresh *{animation:none!important}}
+.sj-cmp{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:12px;font-weight:800}.sj-cmp>span{width:88px;flex:none}.sj-cmp>i{flex:1;height:14px;border-radius:7px;background:var(--border);overflow:hidden}.sj-cmp i i{display:block;height:100%;background:#a16207}.sj-cmp.me i i{background:var(--accent)}.sj-cmp b{width:40px;text-align:right;font-family:var(--mono)}
+.sj-mix{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0;text-align:center}.sj-mix b{display:block;font:700 26px var(--mono);color:var(--accent)}.sj-mix .l b{color:var(--warn)}.sj-mix .x b{color:var(--danger)}.sj-mix span{font-size:11px;font-weight:700;color:var(--ink2)}
+.sj-secs{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin-bottom:8px}
+.sj-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:6px}.sj-chip{border:1.5px solid var(--border);border-radius:10px;background:#fff;padding:9px;text-align:left;font-family:var(--font);color:var(--ink);cursor:pointer}.sj-chip b{display:block;font-size:13px}.sj-chip small{display:block;font-size:12px;color:var(--ink2)}.sj-chip i{font-style:normal;color:var(--accent);letter-spacing:2px}.sj-chip.done{background:var(--accent-light);border-color:var(--accent)}
+.sj-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}.sj-form.three{grid-template-columns:1fr 1.3fr 1fr}.sj-form label{font-size:12px;font-weight:800;color:var(--ink2);min-width:0}.sj-form .w{grid-column:1/-1}
+.sj-form input,.sj-form select{display:block;width:100%;margin-top:4px}.sj-form input,.sj-form select,.sj-ta,.sj-sn,.sj-det input,.sj-det select{font:700 16px var(--font);padding:9px;border:1.5px solid var(--border);border-radius:9px;background:#fff;color:var(--ink);min-width:0}
+.sj-ta{width:100%;font-family:var(--mono);letter-spacing:.12em;line-height:1.7}.sj-sn{flex:1;font-weight:900;padding:6px 9px}
+.sj-info{font-size:13px;color:var(--ink2)}.sj-info em{font-style:normal;font-weight:800;color:var(--danger)}.sj-info b{color:var(--accent)}
+.sj-det>label input{width:80px}.sj-dr{display:grid;grid-template-columns:30px 30px 74px 1fr;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--border)}.sj-dr>b{font:700 13px var(--mono);color:var(--ink2);text-align:right}.sj-dr>span{font-weight:900;font-size:18px;text-align:center}.sj-dr .no{color:var(--danger)}.sj-dr input,.sj-dr select{padding:6px;width:100%}
+.sj-busy{text-align:center;padding:40px 16px}.sj-busy .sj-ape{animation:sjA 1s infinite;margin-bottom:12px}
+.sv-tabs button{white-space:nowrap}
+body:has(.sj-sheet) #mqJump{display:none}
+`; document.head.appendChild(st); })();

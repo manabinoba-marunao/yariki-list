@@ -5460,6 +5460,7 @@ function ensureStudyView(){
 function renderStudy(){
   const root = document.getElementById('study-root'); if(!root) return;
   const st = currentStudent;
+  if(!st && sdPane==='mark' && sjTeacher()){ root.innerHTML = sjPane(); return; }   // 先生はログインなしで過去問の答えを入れられる
   if(!st){ root.innerHTML = '<div class="sv-login"><p>学習管理を使うには、<br>まず「🎒 生徒」でログインしてね。</p><button class="sv-btn" onclick="showView(\'student\', document.querySelector(\'.top-nav .nav-btn\'))">ログインする</button></div>'; return; }
   if(sdSid!==st.id){ sdOpen(st); return; }
   if(sdAutoArchive(st)) sdSave();
@@ -5467,8 +5468,8 @@ function renderStudy(){
   if(sdSyncState!=='local' || sdDirty){ const add = ryuSync(); if(add){ sdSave(); ryuShow(add); } }
   root.innerHTML = `
     <div class="sv-head"><h2>📚 学習管理</h2><span class="who">${esc_(st.name)}(${esc_(st.grade||'')})</span><span class="sv-sync" id="sv-sync">${sdSyncLabel()}</span></div>
-    <div class="sv-tabs"><button aria-pressed="${sdPane!=='review'}" onclick="sdPane='main';renderStudy();scrollTo(0,0)">⏱ 学習管理</button><button aria-pressed="${sdPane==='review'}" onclick="sdPane='review';renderStudy();scrollTo(0,0)">📊 ふりかえり</button></div>
-    ${sdPane==='review' ? reviewCard(st, SD) + histCard(st, SD, true) : `${rulesCard()}
+    <div class="sv-tabs"><button aria-pressed="${sdPane==='main'}" onclick="sdPane='main';renderStudy();scrollTo(0,0)">⏱ 学習管理</button><button aria-pressed="${sdPane==='review'}" onclick="sdPane='review';renderStudy();scrollTo(0,0)">📊 ふりかえり</button><button aria-pressed="${sdPane==='mark'}" onclick="sdPane='mark';renderStudy();scrollTo(0,0)">🐵 自己採点</button></div>
+    ${sdPane==='mark' ? sjPane() : sdPane==='review' ? reviewCard(st, SD) + histCard(st, SD, true) : `${rulesCard()}
     ${timerCard(st)}
     ${missionCard(st)}
     ${goalCard(st)}
@@ -6575,7 +6576,7 @@ function targetBody(t){
     <div style="text-align:right;margin-top:8px"><button style="font:700 12px var(--font);color:var(--accent);background:none;border:none;text-decoration:underline;cursor:pointer;padding:0" onclick="sdOpenTarget('${t.id}')">この目標(名前・日にち)を直す</button></div>`;
 }
 
-/* ---------- 過去問演習:年度 × 教科の表をタップしてチェック ---------- */
+/* ---------- 過去問演習:年度 × 教科の表をタップしてチェック(自己採点の点数は shinpan.js から入る) ---------- */
 function kakoBody(t){
   const k = t.kako || (t.kako = {years:[], subs:[], done:{}});
   const today = sdToday(), left = t.date ? sdDiff(t.date, today) : null;
@@ -7056,7 +7057,7 @@ function renderStudyDash(){
   const mRows = list.filter(r=>r.mission!=null || missionsFor(r.st).length);
   const mDone = list.filter(r=>r.mission===100).length;
   host.innerHTML = `<div class="sd-wrap">
-    <div class="sd-head"><h2>📚 みんなの学習の状況</h2><button onclick="loadDash(true)">${DASH.loading?'読み込み中…':'↻ 更新'}</button></div>
+    <div class="sd-head"><h2>📚 みんなの学習の状況</h2><button onclick="sjTeacherOpen()">🐵 過去問の答え</button><button onclick="loadDash(true)">${DASH.loading?'読み込み中…':'↻ 更新'}</button></div>
     ${DASH.err?`<p class="sd-err">${DASH.err}</p>`:''}
     <div class="sd-chips"><button aria-pressed="${DASH.filter==='all'}" onclick="DASH.filter='all';renderStudyDash()">全員</button>${grades.map(g=>`<button aria-pressed="${DASH.filter===g}" onclick="DASH.filter='${g}';renderStudyDash()">${esc_(g)}</button>`).join('')}</div>
     <div class="sd-sum">
@@ -7084,7 +7085,7 @@ function sdCard(r){
     const goals = (d.goals||[]).filter(g=>!g.done || sdDiff(today, g.doneAt||today) < 7);
     det = `<div class="sd-det">
       ${subs.length?subs.map(([s,x])=>{ const lap=curLap(x), i=Math.min(lap,2), p=Math.round(lapProg(x,i)*100); return `<div class="sd-sub"><span>${s}</span><span class="tag">${lap>=3?'3周クリア':(lap+1)+'周目'}</span><i class="bar"><i style="width:${lap>=3?100:p}%;background:${lap===0?'#dc2626':'#2a6b4e'}"></i></i><span class="n"><b class="sd-pp">${lap>=3?100:p}%</b> ${(x.extra||[]).length?`${works(x).length}冊 ${totalPages(x)}p`:`p.${x.from}〜${x.to}${lap<3?` / ${(x.laps||[])[i]||'-'}まで`:''}`}${x.juku&&x.juku.from!=null?`<br>🏫 塾ワーク ${pctOf(((x.juku.done||0)-x.juku.from+1)/(x.juku.to-x.juku.from+1))}%`:''}</span></div>`; }).join(''):'<p class="sv-note">テスト範囲はまだ入っていません</p>'}
-      ${tgSummary(d)}
+      ${tgSummary(d)}${sjSummary(d)}
       <button class="sd-rv" onclick="event.stopPropagation();rvTeacher(${esc_(JSON.stringify(r.st.id))})">📊 ふりかえり(勉強時間・登竜門のあゆみ)を見る</button>
       <div class="sd-time">7日間の教科別:${Object.keys(per).length?Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([s,m])=>`<span style="color:${SUBJ_COLOR[s]||'#555'}">${s} ${fmtMin(m)}</span>`).join('　'):'記録なし'}</div>
       ${goals.length?`<div class="sd-goals">${goals.map(g=>`<div class="${g.done?'done':g.due<today?'late':''}">${g.done?'✅':g.due<today?'⚠':'□'} ${esc_(g.subj)}｜${esc_(g.mat)} ${goalRange(g)} 〜${sdLabel(g.due)}</div>`).join('')}</div>`:'<div class="sd-goals"><div>今週の目標:なし</div></div>'}
@@ -7148,6 +7149,8 @@ function roomBlock(){
 })();
 </script>
 
+<!-- チンパン審判の儀(マークシート自己採点) -->
+<script src="shinpan.js?v=1"></script>
 <!-- 演出テスト:yariki_list.html?demo で開くと、ダメージを送らずに攻撃演出だけ試せる -->
 <script>
 function openDemoPanel(){
