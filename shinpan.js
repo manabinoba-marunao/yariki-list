@@ -12,6 +12,17 @@ const SJ_CH = {   // 選択肢の種類。1つの答え=1文字
 };
 const SJ_CATS = ['英検','入試','模試・その他'];
 const SJ_MAXREC = 25;
+/* 英検は同じ回でも、受けた日によって問題がちがう */
+const SJ_DAY = {B:'土曜・1週目', E:'土曜・2週目', F:'日曜・本会場', A:'金曜・1週目', D:'金曜・2週目', C:'日曜・1週目'};
+const SJ_DATE = {'2026-3':{D:'1/22', E:'1/23', F:'1/24'}, '2026-2':{A:'9/25', B:'9/26', C:'9/27', D:'10/2', E:'10/3', F:'10/4'}, '2026-1':{B:'5/23', E:'5/30', F:'5/31'}, '2025-3':{B:'1/17', E:'1/24', F:'1/25'}};
+const SJ_URL = {'5級':'5','4級':'4','3級':'3','準2級':'p2','準2級プラス':'p2plus','2級':'2','準1級':'p1','1級':'1'};
+function sjDay(round, d){ const t = (SJ_DATE[round]||{})[d]; return t ? `${t}(${SJ_DAY[d][0]})` : SJ_DAY[d]; }
+function sjEikenId(gr, round, day){ return `eiken-${KENTEI['英検'].gr.indexOf(gr)}-${round}-${day}`; }
+function sjEikenSort(round, day){ return round + '-' + ({E:9, B:8, F:7}[day]||1); }
+/* はじめから入っている英検の公式解答(eiken_kotae.js)。塾で直したものがあれば、そちらを使う */
+function sjPreset(){ const K = {}; (typeof SJ_EIKEN==='undefined'?[]:SJ_EIKEN).forEach(([gr,round,day,R,L])=>{ const id = sjEikenId(gr,round,day);
+  K[id] = {type:'kotae', id, cat:'英検', src:'公式', gr, round, day, title:`英検${gr} ${kakoLong(round)} ${sjDay(round,day)}`, sort:sjEikenSort(round,day), secs:[{n:'リーディング', ch:'1〜4', a:R}, {n:'リスニング', ch:'1〜4', a:L}]}; }); return K; }
+function sjOkLabel(k){ return k.src ? '✓ 公式の解答' : k.okT ? '✓ 先生が確認ずみ' : '先生の確認まち'; }
 const SJ = {view:'home', cat:'英検', keys:null, err:'', K:null, A:[], G:[], low:{}, pics:[], rec:null, show:false, fresh:false, E:null, detail:{}, busy:''};
 
 function sjTeacher(){ try{ return localStorage.getItem('yariki_teacher_ok')==='1'; }catch(e){ return false; } }
@@ -24,15 +35,15 @@ function sjNo(s, i){ return (s.from||1)+i; }
 async function sjLoad(force){
   if(SJ.loading || (SJ.keys && !force)) return;
   SJ.loading = true;
-  if(!SJ.keys){ try{ SJ.keys = JSON.parse(localStorage.getItem('sj_keys')||'null'); }catch(e){} }
+  if(!SJ.keys){ try{ SJ.keys = Object.assign(sjPreset(), JSON.parse(localStorage.getItem('sj_keys')||'null')||{}); }catch(e){ SJ.keys = sjPreset(); } if(SJ.view==='home') sjDraw(); }
   const r = await api('getAllStudy', {});
   SJ.loading = false;
   if(r && r.ok && r.data){
-    const K = {};
-    Object.entries(r.data).forEach(([k,v])=>{ if(!k.startsWith('kotae_')) return; try{ const o = JSON.parse(v); if(o && o.type==='kotae' && !o.del) K[o.id] = o; }catch(e){} });
+    const K = sjPreset();
+    Object.entries(r.data).forEach(([k,v])=>{ if(!k.startsWith('kotae_')) return; try{ const o = JSON.parse(v); if(o && o.type==='kotae'){ if(o.del) delete K[o.id]; else K[o.id] = o; } }catch(e){} });
     SJ.keys = K; SJ.err = '';
     try{ localStorage.setItem('sj_keys', JSON.stringify(K)); }catch(e){}
-  } else { SJ.err = '答えの一覧を読みこめませんでした。電波を確かめて「↻」を押してね。'; if(!SJ.keys) SJ.keys = {}; SJ.stale = true; }
+  } else { SJ.err = '答えの一覧を読みこめませんでした。電波を確かめて「↻」を押してね。'; if(!SJ.keys) SJ.keys = sjPreset(); SJ.stale = true; }
   if(SJ.view==='home') sjDraw();
 }
 async function sjPut(o){
@@ -95,18 +106,26 @@ function sjInner(){
 function sjHome(){
   const all = Object.values(SJ.keys||{}), L = all.filter(k=>k.cat===SJ.cat).sort((a,b)=>String(b.sort||b.title).localeCompare(String(a.sort||a.title),'ja',{numeric:true}));
   const sd = sjSD(), M = (sd && sd.marks) || [], best = {}; M.forEach(m=>{ if(!best[m.k] || m.p>best[m.k].p) best[m.k] = m; });
-  const grp = {}; L.forEach(k=>{ const g = k.cat==='英検' ? k.gr : k.cat==='入試' ? k.school : 'そのほか'; (grp[g] = grp[g]||[]).push(k); });
+  const ek = SJ.cat==='英検', gr = ek ? sjGr() : '';
+  const grp = {}; L.filter(k=>!ek || k.gr===gr).forEach(k=>{ const g = ek ? kakoLong(k.round) : k.cat==='入試' ? k.school : 'そのほか'; (grp[g] = grp[g]||[]).push(k); });
   return `<div class="sj-hero"><div class="sj-ape">🐵</div><div><h3>チンパン審判の儀</h3><p>勘で塗るだけなら、<br>チンパンジーでもできる。<br><b>理由の言えるマルが、きみのマルだ。</b></p></div></div>
     <div class="sv-card"><h3>解いた過去問をえらぶ<span class="sub"><button class="sj-link" onclick="sjLoad(true)" aria-label="一覧を読みなおす">↻ 更新</button></span></h3>
       <div class="sj-cats">${SJ_CATS.map(c=>`<button aria-pressed="${SJ.cat===c}" onclick="SJ.cat='${c}';sjDraw()">${c}<small>${all.filter(k=>k.cat===c).length}</small></button>`).join('')}</div>
+      ${ek?`<div class="sj-grs">${KENTEI['英検'].gr.filter(g=>L.some(k=>k.gr===g)).map(g=>`<button aria-pressed="${g===gr}" onclick="sjSetGr('${g}')">${g}</button>`).join('')}</div>`:''}
       ${SJ.err?`<p class="sj-warn">${SJ.err}</p>`:''}
       ${!SJ.keys?'<p class="sv-note">読みこんでいます…</p>':''}
-      ${Object.entries(grp).map(([g,ks])=>`<div class="sj-grp">${esc_(g||'')}</div>${ks.map(k=>{ const b = best[k.id]; return `<div class="sj-key"><button class="go" onclick="sjStart('${k.id}')"><b>${esc_(k.title)}</b><small>${k.secs.map(s=>`${esc_(s.n)}${s.a.length}問`).join('・')}　${k.okT?'✓ 先生が確認ずみ':'先生の確認まち'}${b?`　最高 ${b.p}/${b.m}`:''}</small></button>${sjCanEdit(k)?`<button class="ed" onclick="sjEditOpen('${k.id}')">答えを直す</button>`:''}</div>`; }).join('')}`).join('')}
+      ${Object.entries(grp).map(([g,ks])=>`<div class="sj-grp">${esc_(g||'')}</div>${ks.map(k=>{ const b = best[k.id]; return `<div class="sj-key"><button class="go" onclick="sjStart('${k.id}')"><b>${esc_(ek && k.day ? ((SJ_DATE[k.round]||{})[k.day] ? sjDay(k.round,k.day)+'　' : '') + SJ_DAY[k.day] : k.title)}</b><small>${k.secs.map(s=>`${esc_(s.n)}${s.a.length}問`).join('・')}　${sjOkLabel(k)}${b?`　最高 ${b.p}/${b.m}`:''}</small></button>${sjCanEdit(k)?`<button class="ed" onclick="sjEditOpen('${k.id}')">答えを直す</button>`:''}</div>`; }).join('')}`).join('')}
       ${SJ.keys && !L.length ? `<p class="sv-note" style="padding:14px 0">まだ「${SJ.cat}」の答えが入っていません。だれかが一度入れれば、次からみんなが使えます。</p>`:''}
+      ${ek && SJ_URL[gr] ? `<p class="sv-note" style="margin-top:12px">日にちで問題がちがうので、問題用紙の日付と合わせてえらんでね。日曜・本会場の問題と音声は、<a href="https://www.eiken.or.jp/eiken/exam/grade_${SJ_URL[gr]}/" target="_blank" rel="noopener">英検の公式サイト</a>にあります(新しい3回分)。</p>`:''}
       <button class="sv-add" onclick="sjNew()">＋ 新しい過去問の答えを入れる</button></div>
     ${M.length?`<div class="sv-card"><h3>これまでの審判</h3>${M.map((m,i)=>`<button class="sj-hist" onclick="sjOpenRec(${i})"><span><b>${esc_(m.t)}</b><small>${sdLabel(sdKey(m.at))}　実力 ${m.r}・勘 ${m.ok-m.r}</small></span><em>${m.p}<i>/${m.m}</i></em></button>`).join('')}</div>`:''}
     ${!sd?'<p class="sv-note">生徒でログインしていないので、採点はできますが結果は残りません。</p>':''}`;
 }
+/* さいしょに出す級:前にえらんだ級 → 登竜門の目標の級 → 3級 */
+function sjGr(){ if(SJ.gr) return SJ.gr; let g = ''; try{ g = localStorage.getItem('sj_gr')||''; }catch(e){}
+  if(!g){ const sd = sjSD(), t = sd && (sd.targets||[]).find(t=>t.kind==='検定' && t.kako && t.kako.ex==='英検' && t.kako.gr); g = t ? t.kako.gr : ''; }
+  return Object.values(SJ.keys||{}).some(k=>k.cat==='英検' && k.gr===g) ? g : '3級'; }
+function sjSetGr(g){ SJ.gr = g; try{ localStorage.setItem('sj_gr', g); }catch(e){} sjDraw(); }
 function sjCanEdit(k){ const m = sjMe(); return sjTeacher() || (!k.okT && m && String(k.byId)===String(m.id)); }
 
 /* ---------- 答えを塗る ---------- */
@@ -172,7 +191,7 @@ function sjResult(){
       <p class="sv-note">チンパンジー100ぴきが勘だけで塗ったときの平均。きみ以上の点を取ったのは <b>${r.w}ぴき</b>。</p>
       <div class="sj-mix"><div><b>${r.r}</b><span>実力のマル</span></div><div class="l"><b>${r.ok-r.r}</b><span>🐒 勘のマル</span></div><div class="x"><b>${r.n-r.ok}</b><span>まちがい・空欄</span></div></div>
       ${R && K.secs.length>1 ? `<div class="sj-secs">${R.secs.map(s=>`<span>${esc_(s.n)} <b>${s.ok}</b>/${s.cnt}問</span>`).join('')}</div>`:''}
-      ${K && !K.okT ? '<p class="sj-warn">この答えは、まだ先生の確認まちです。「あれ？」と思ったら先生に聞いてね。</p>':''}
+      ${K && !K.okT && !K.src ? '<p class="sj-warn">この答えは、まだ先生の確認まちです。「あれ？」と思ったら先生に聞いてね。</p>':''}
       ${changed ? `<p class="sj-warn">採点のあとで答えが直されました。今の答えだと ${R.pts}/${R.max}。<button class="sj-link" onclick="sjReGrade()">この点に直す</button></p>`:''}
       ${T.length?`<button class="sv-btn sj-wide" onclick="sjToGate()">⛩ 登竜門の表に点数を入れる</button>`:''}</div>
     ${!R?'<p class="sv-note">この過去問の答えが見つからないので、まちがえた番号は出せません。</p>':`<div class="sv-card"><h3>弱点の直し<span class="sub"><button class="sj-link" onclick="SJ.show=!SJ.show;sjDraw()">${SJ.show?'正解をかくす':'正解を見る'}</button></span></h3>
@@ -212,7 +231,7 @@ function sjEikenSecs(gr, y){   // 級ごとの問題数。2024年度にリーデ
 }
 function sjNew(){
   if(!sjMe() && !sjTeacher()) return;
-  const E = {cat:SJ.cat, gr:'3級', round:kenteiRounds('英検')[0], school:'', year:String(kakoLatest()), subj:'英語', title:'', secs:[], isNew:true};
+  const E = {cat:SJ.cat, gr:sjGr(), round:kenteiRounds('英検')[0], day:'E', school:'', year:String(kakoLatest()), subj:'英語', title:'', secs:[], isNew:true};
   if(E.cat==='英検') E.secs = sjEikenSecs(E.gr, parseInt(E.round,10)); else E.secs = [{n:'マーク', c:30, ch:'1〜4', t:''}];
   SJ.E = E; SJ.detail = {}; SJ.msg = ''; SJ.pics.forEach(u=>URL.revokeObjectURL(u)); SJ.pics = []; sjGo('edit');
 }
@@ -221,7 +240,7 @@ function sjEditOpen(id){
   SJ.E = Object.assign(JSON.parse(JSON.stringify(k)), {isNew:false}); SJ.E.secs = SJ.E.secs.map(s=>({n:s.n, c:s.a.length, ch:s.ch, t:s.a, from:s.from||1, pt:s.pt, p:s.p||{}, link:s.link||{}}));
   SJ.detail = {}; SJ.msg = ''; SJ.pics.forEach(u=>URL.revokeObjectURL(u)); SJ.pics = []; sjGo('edit');
 }
-function sjTitle(E){ return E.cat==='英検' ? `英検${E.gr} ${kakoLong(E.round)}` : E.cat==='入試' ? `${E.school.trim()} ${kakoLong(Number(E.year))} ${E.subj}` : E.title.trim(); }
+function sjTitle(E){ return E.cat==='英検' ? `英検${E.gr} ${kakoLong(E.round)}${E.day?' '+sjDay(E.round,E.day):''}` : E.cat==='入試' ? `${E.school.trim()} ${kakoLong(Number(E.year))} ${E.subj}` : E.title.trim(); }
 /* 打ちこんだ答えを1文字ずつの答えにそろえる(空白・改行・点は無視、全角や①も数字に) */
 function sjClean(s){
   const ch = sjChars(s); let bad = '';
@@ -242,7 +261,7 @@ function sjEdit(){
   return `<button class="sj-back" onclick="sjGo('home')">‹ やめる</button>
     <div class="sv-card"><h3>${E.isNew?'新しい過去問の答えを入れる':'答えを直す'}</h3>
       <div ${dis}><div class="sj-cats">${SJ_CATS.map(c=>`<button aria-pressed="${E.cat===c}" onclick="sjECat('${c}')">${c}</button>`).join('')}</div>
-      <div class="sj-form">${E.cat==='英検' ? `<label>級${sel('gr', KENTEI['英検'].gr)}</label><label>回${sel('round', [...new Set([E.round, ...kenteiRounds('英検')])], kakoLong)}</label>`
+      <div class="sj-form">${E.cat==='英検' ? `<label>級${sel('gr', KENTEI['英検'].gr)}</label><label>回${sel('round', [...new Set([E.round, ...kenteiRounds('英検')])], kakoLong)}</label><label class="w">受けた日${sel('day', E.day?Object.keys(SJ_DAY):['',...Object.keys(SJ_DAY)], d=>d?`${SJ_DAY[d]}${(SJ_DATE[E.round]||{})[d]?'　'+SJ_DATE[E.round][d]:''}`:'わからない')}</label>`
         : E.cat==='入試' ? `<label class="w">学校の名前<input value="${esc_(E.school)}" placeholder="例:〇〇高校 学業特待" maxlength="30" oninput="SJ.E.school=this.value"></label><label>年度${sel('year', [...new Set([String(E.year), ...Array.from({length:10},(_,i)=>String(kakoLatest()-i))])], y=>kakoLong(Number(y)))}</label><label>教科${sel('subj', ['英語','数学','国語','理科','社会'])}</label>`
         : `<label class="w">名前<input value="${esc_(E.title)}" placeholder="例:統一テスト 11月 英語" maxlength="40" oninput="SJ.E.title=this.value"></label>`}</div></div>
       <button class="sv-btn sj-wide" onclick="sjPhoto('key')">📷 正解表を写真で読みとる</button>
@@ -277,7 +296,7 @@ async function sjSaveKey(btn){
     if(Object.keys(p).length) o.p = p; if(Object.keys(l).length) o.link = l; secs.push(o); }
   btn.disabled = true; btn.textContent = '保存しています…';
   await sjLoad(true);   // ほかの人が先に入れていないか確かめる
-  const id = !E.isNew ? E.id : E.cat==='英検' ? `eiken-${KENTEI['英検'].gr.indexOf(E.gr)}-${E.round}` : 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const id = !E.isNew ? E.id : E.cat==='英検' ? sjEikenId(E.gr, E.round, E.day) : 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   const old = SJ.keys[id];
   const back = m=>{ btn.disabled = false; btn.textContent = 'この答えを保存して、みんなで使う'; showToast(m, 4500); };
   if(SJ.err) return back('いま塾のデータにつながりません。電波を確かめて、もう一度押してね');
@@ -285,11 +304,11 @@ async function sjSaveKey(btn){
   if(E.isNew && old && !confirm('この過去問の答えは、もう入っています。入れかえますか？')) return back('保存をやめました');
   if(!E.isNew && old && !sjCanEdit(old)) return back('先生が確認ずみなので、直せません');
   const src = E.isNew ? null : old;
-  const o = {type:'kotae', v:1, id, cat:E.cat, title, sort:E.cat==='英検'?E.round:E.cat==='入試'?String(E.year):title, secs, by:src?src.by:me?(me.nickname||me.name):'先生', byId:src?src.byId:me?me.id:'teacher', at:Date.now(), okT:sjTeacher()};
-  if(E.cat==='英検'){ o.gr = E.gr; o.round = E.round; } if(E.cat==='入試'){ o.school = E.school.trim(); o.year = Number(E.year); o.subj = E.subj; }
+  const o = {type:'kotae', v:1, id, cat:E.cat, title, sort:E.cat==='英検'?sjEikenSort(E.round,E.day):E.cat==='入試'?String(E.year):title, secs, by:src&&src.by?src.by:me?(me.nickname||me.name):'先生', byId:src&&src.byId?src.byId:me?me.id:'teacher', at:Date.now(), okT:sjTeacher()};
+  if(E.cat==='英検'){ o.gr = E.gr; o.round = E.round; if(E.day) o.day = E.day; } if(E.cat==='入試'){ o.school = E.school.trim(); o.year = Number(E.year); o.subj = E.subj; }
   if(!await sjPut(o)) return back('保存できませんでした。電波を確かめて、もう一度押してね');
   SJ.keys[id] = o; try{ localStorage.setItem('sj_keys', JSON.stringify(SJ.keys)); }catch(e){}
-  SJ.cat = E.cat; SJ.E = null; sjGo('home'); showToast('🐵 答えを保存しました。みんなが使えます！');
+  SJ.cat = E.cat; if(E.cat==='英検') sjSetGr(E.gr); SJ.E = null; sjGo('home'); showToast('🐵 答えを保存しました。みんなが使えます！');
 }
 async function sjDelKey(){
   const E = SJ.E; if(!confirm(`「${sjTitle(E)}」を一覧から消しますか？`)) return;
@@ -353,6 +372,7 @@ function sjTeacherOpen(){ sdPane = 'mark'; SJ.view = 'home'; showView('study', n
 .sj-ape{font-size:50px;line-height:1}
 .sj-cats{display:flex;gap:6px;margin-bottom:10px}.sj-cats button{flex:1;padding:10px 4px;border-radius:10px;border:1.5px solid var(--border);background:#fff;font:800 13px var(--font);color:var(--ink2);cursor:pointer}
 .sj-cats button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}.sj-cats small{margin-left:5px;opacity:.7}
+.sj-grs{display:flex;flex-wrap:wrap;gap:6px}.sj-grs button{padding:9px 13px;border-radius:99px;border:1.5px solid var(--border);background:#fff;font:800 13px var(--font);color:var(--ink2);cursor:pointer}.sj-grs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 .sj-grp{font-size:12px;font-weight:900;color:var(--ink2);margin:14px 0 6px}
 .sj-key{display:flex;gap:8px;border-bottom:1px solid var(--border)}.sj-key button{background:none;border:none;font-family:var(--font);cursor:pointer;color:var(--ink)}
 .sj-key .go{flex:1;text-align:left;padding:12px 0;min-width:0}.sj-key .go b{display:block;font-size:15px}.sj-key .go small{font-size:11px;color:var(--ink2);line-height:1.6}
