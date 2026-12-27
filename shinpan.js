@@ -386,7 +386,7 @@ async function sjOmr(K, file){
   const url = URL.createObjectURL(file), img = await new Promise((ok,ng)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = ng; i.src = url; });
   const k = Math.min(1, 2000/Math.max(img.width,img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
   const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
-  const d = x.getImageData(0,0,c.width,c.height).data, g = new Uint8Array(c.width*c.height); for(let i=0;i<g.length;i++) g[i] = (d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
+  const d = x.getImageData(0,0,c.width,c.height).data, g = omrGray(d, c.width*c.height);
   const R = omrSheet(g, c.width, c.height); if(!R.ok) return null;
   const P = omrPick(R.rows), out = sjOmrFill(K, P);
   x.lineWidth = 4; const w = Math.hypot(R.rows[0].c[1][0]-R.rows[0].c[0][0], R.rows[0].c[1][1]-R.rows[0].c[0][1])*.75;   // 読みとったマークに色をつけて見せる
