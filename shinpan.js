@@ -381,7 +381,7 @@ function sjPhoto(mode){
   inp.onchange = ()=>{ const f = [...(inp.files||[])].slice(0,4); if(f.length) sjRead(mode, f); };
   inp.click();
 }
-/* 解答番号1〜75のシートは、スマホの中だけで読む(omr.js。AIの混雑に左右されない) */
+/* 解答番号1〜75・1〜60のシートは、スマホの中だけで読む(omr.js。AIの混雑に左右されない) */
 async function sjOmr(K, file){
   const url = URL.createObjectURL(file), img = await new Promise((ok,ng)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = ng; i.src = url; });
   const k = Math.min(1, 2000/Math.max(img.width,img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
@@ -418,7 +418,7 @@ async function sjRead(mode, files){
     if(mode==='ans' && typeof omrSheet!=='undefined'){
       await new Promise(z=>setTimeout(z,40)); let o = null; try{ o = await sjOmr(hold, files[k]); }catch(e){ console.error(e); }
       if(o){ got += o.n; SJ.pics.push(o.pic); if(o.over) note = 'この教科の問題数より後ろの番号にもマークがあります。教科や年度が合っているか確かめてね。'; else if(o.unsure) note = '2つ以上えらぶ問題の番号がはっきりしません。黄色のところを確かめてね。'; continue; }
-      if(hold.secs.some(s=>s.nn)){ err = 'シートの表を見つけられませんでした。3つの表がぜんぶ入るように、真上から撮ってみてね。'; break; }
+      if(hold.secs.some(s=>s.nn)){ err = 'シートの表を見つけられませんでした。答えの表がぜんぶ入るように、真上から撮ってみてね。'; break; }
     }
     let r = null;
     try{

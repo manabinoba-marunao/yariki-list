@@ -1,5 +1,6 @@
 /* マークシートをスマホの中だけで読む(AIも通信も使わない)
    対応:解答番号1〜75が25行×3列、1行に①〜⑨⓪ がならぶシート(高崎商科大附属など)
+   もう1つの対応:解答番号1〜60が15行×4列、1行に①〜⑨ がならぶシート(健大高崎)。read60 で読む。答えは60行・1行9個
    omrSheet(gray, w, h) → {ok, rows:[{s:[10個の濃さ], c:[[x,y]…]}…75行]} 座標は渡した画像のもの */
 /* 色の写真(RGBA)→ 濃さ。赤ペン・青ペンなど色のついた書きこみは白にして消す(鉛筆と印刷の黒だけ残す) */
 function omrGray(d, n){
@@ -32,6 +33,33 @@ function omrTry(g, w, h, K){
   const T = C.map(e=>{ let c = e.c.map(pt); const a=(D(c[0],c[1])+D(c[3],c[2]))/2, b=(D(c[0],c[3])+D(c[1],c[2]))/2;
     if(a>b) c = [c[1],c[2],c[3],c[0]];            // 横向きの写真
     return {c, s:Math.min(a,b), l:Math.max(a,b)}; }).filter(t=>t.l/t.s>2.2 && t.l/t.s<4.2);
+  // 1〜60のシート(4列で1つの大きな表)。見出し1段+15行=16段が同じ高さ
+  const read60 = c=>{
+    const H = homog(c), at = (u,v)=>{ const d=H[6]*u+H[7]*v+1; return [(H[0]*u+H[1]*v+H[2])/d,(H[3]*u+H[4]*v+H[5])/d]; };
+    const px = (x,y)=>{ x|=0;y|=0; return x<0||y<0||x>=w||y>=h ? 255 : g[y*w+x]; };
+    const bin = (x,y)=>{ x=Math.round(x);y=Math.round(y); return x<0||y<0||x>=w||y>=h ? 0 : B[y*w+x]; };
+    const rows = [], F = 1/16; let up = 0, good = 0, worst = 1;
+    for(let q=0;q<4;q++){
+      const hz = v=>{ let s=0; for(let i=0;i<50;i++){ const [x,y]=at((q+.03+.94*i/49)/4,v); s+=Math.max(bin(x,y),.9*bin(x,y-1),.9*bin(x,y+1),.9*bin(x-1,y),.9*bin(x+1,y)); } return s/50; };
+      // 紙のたわみ:この列ぜんたいの上下のずれ → 線ごとの細かいずれ
+      let o=0, ob=-1; for(let k=-14;k<=14;k++){ let t=-Math.abs(k)*.03; for(let r=1;r<16;r++) t+=hz(F*(r+k/28)); if(t>ob){ ob=t; o=k/28; } }
+      const ln=[]; let po=o; for(let r=0;r<=16;r++){ let b=-1,bo=po; for(let k=-10;k<=10;k++){ const z=po+k*.03, t=hz(F*(r+z))-Math.abs(k)*.02; if(t>b){ b=t; bo=z; } } if(b>.55){ good++; po=bo; } else bo=po; ln.push(F*(r+bo)); }
+      const ring = (u0,du,r,dw)=>{ const v=(ln[r]+ln[r+1])/2, dv=ln[r+1]-ln[r]; let s=0; for(let k=0;k<9;k++) for(let a=0;a<12;a++){ const t=a*Math.PI/6, [x,y]=at((q+u0+du*k+.0215*Math.cos(t))/4, v+dv*(dw+.32*Math.sin(t))); s+=bin(x,y); } return s; };
+      let U0=.2096, DU=.09, b=-1; for(let p=-6;p<=6;p++) for(let m=-14;m<=14;m++){ const du=.09+p*.0006, u0=.2096+m*.004; let s=-Math.abs(p)*2-Math.abs(m); for(let r=1;r<16;r+=2) s+=ring(u0,du,r,0); if(s>b){ b=s; U0=u0; DU=du; } }
+      let pu=0, bu8=0; const lo = [];
+      const fit = (r,p0)=>{ let b=-1,B0=0,W0=0; for(let i=-7;i<=7;i++) for(let j=-3;j<=3;j++){ const m=p0+i, s=ring(U0+m*.004,DU,r,j*.05)-Math.abs(i)*1.6-Math.abs(j)*.8; if(s>b){ b=s; B0=m; W0=j*.05; } } return [B0,W0,b]; };
+      const fs = []; pu = fit(8,0)[0]; bu8 = pu; for(let r=8;r<16;r++){ fs[r]=fit(r,pu); pu=fs[r][0]; } pu = bu8; for(let r=7;r>0;r--){ fs[r]=fit(r,pu); pu=fs[r][0]; }
+      // 〇と〇のあいだは白いはず。黒ければ、表ではないものを見ている
+      let gb = 0; for(let r=1;r<16;r++) for(let k=0;k<8;k++){ const [x,y]=at((q+U0+fs[r][0]*.004+DU*(k+.5))/4,(ln[r]+ln[r+1])/2); gb+=bin(x,y); } if(gb>30) worst = 0;
+      let bu = 0; for(let r=1;r<16;r++){ const [m,dw,sc]=fs[r], v=(ln[r]+ln[r+1])/2, dv=ln[r+1]-ln[r], s=[], cc=[]; bu += sc/108/15;
+        for(let k=0;k<9;k++){ const u=U0+m*.004+DU*k, V=v+dw*dv; let sum=0,n=0; for(let i=-3;i<=3;i++) for(let j=-4;j<=4;j++){ const a=i/3.6,z=j/4.6; if(a*a+z*z>1) continue; const [x,y]=at((q+u+.0195*a)/4,V+dv*.29*z); sum+=px(x,y); n++; }
+          let P=0; for(const e of [-.5,.5]){ const [X,Y]=at((q+u+DU*e)/4,V); P=Math.max(P,px(X,Y),px(X+1,Y),px(X,Y+1),px(X-1,Y)); } s.push(1-(sum/n)/Math.max(40,P)); cc.push(at((q+u)/4,V)); }
+        rows.push({s, c:cc}); }
+      up += bu/4; worst = Math.min(worst,bu); }
+    return {rows, good, up, worst};
+  };
+  const big = C.map(e=>{ let c=e.c.map(pt); const a=(D(c[0],c[1])+D(c[3],c[2]))/2, b=(D(c[0],c[3])+D(c[1],c[2]))/2; if(a<b) c=[c[1],c[2],c[3],c[0]]; return {c, l:Math.max(a,b), k:Math.max(a,b)/Math.max(1,Math.min(a,b)), q:Math.min(D(c[0],c[1])/D(c[3],c[2]), D(c[3],c[2])/D(c[0],c[1]), D(c[0],c[3])/D(c[1],c[2]), D(c[1],c[2])/D(c[0],c[3]))}; }).filter(t=>t.q>.5&&t.k>1.7&&t.k<2.9&&t.l>Math.max(w,h)*.35).sort((a,b)=>b.l-a.l).slice(0,3);
+  for(const t of big){ const a=read60(t.c), f=[t.c[2],t.c[3],t.c[0],t.c[1]], b=read60(f), z=a.up>=b.up?a:b; if(z.good>=48 && z.worst>.5 && z.up>.58) return {ok:true, rows:z.rows}; }
   // 書きこみで表どうしがつながっているときのために、たての罫線だけからも表をさがす(左右のわく線+番号のしきり線)
   const byLines = ()=>{ for(const tr of [0,1]){
     const W = tr?h:w, H = tr?w:h, at = (x,y)=>tr?B[x*w+y]:B[y*w+x], V = new Uint8Array(W*H);
@@ -97,9 +125,10 @@ function homog(c){
    sure=false は、薄い・消しあと・2つ塗りなど、目で確かめてほしい行 */
 function omrPick(rows){
   const med = a=>{ const b=[...a].sort((x,y)=>x-y); return b[b.length>>1]; }, rm = rows.map(r=>med(r.s));
-  const cm = [...Array(10)].map((_,k)=>med(rows.map((r,i)=>r.s[k]-rm[i])));
+  const N = rows[0].s.length, cm = [...Array(N)].map((_,k)=>med(rows.map((r,i)=>r.s[k]-rm[i])));
   const Z = rows.map((r,i)=>r.s.map((v,k)=>v-rm[i]-cm[k]));
   const mx = Z.map(z=>Math.max(...z)).filter(v=>v>.09), top = mx.length ? med(mx) : .3, th = Math.max(.08, top*.5), lo = Math.max(.065, top*.3);
-  return Z.map(z=>{ const m = [...'1234567890'].filter((_,k)=>z[k]>=th), w = z.filter(v=>v>=lo&&v<th).length; return {m, sure: m.length<=1 && !w, z}; });
+  return Z.map(z=>{ const m = [...'1234567890'.slice(0,N)].filter((_,k)=>z[k]>=th), w = z.filter(v=>v>=lo&&v<th).length; if(!m.length && w===1) m.push('1234567890'[z.findIndex(v=>v>=lo)]);   // 薄いけれど1つだけ:入れておいて、確かめてもらう
+    return {m, sure: m.length<=1 && !w, z}; });
 }
 if(typeof module!=='undefined') module.exports = {omrSheet, omrPick, omrGray};
