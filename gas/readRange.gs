@@ -97,8 +97,8 @@ function askPhoto_(b, prompt, maxTokens) {
     text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
   } else {
     // モデル名が使えなくなっていたら(404)、次の名前でためす
-    const models = [props.getProperty('GEMINI_MODEL'), 'gemini-3.8-flash', 'gemini-2.5-flash'].filter((m, i, a) => m && a.indexOf(m) === i);
-    let res = null, j = {};
+    const models = [props.getProperty('GEMINI_MODEL'), 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].filter((m, i, a) => m && a.indexOf(m) === i);
+    let res = null, j = {}; const errs = [];
     for (let k = 0; k < models.length; k++) {
       res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + models[k] + ':generateContent', {
         method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -109,9 +109,10 @@ function askPhoto_(b, prompt, maxTokens) {
         })
       });
       j = JSON.parse(res.getContentText() || '{}');
+      if (res.getResponseCode() !== 200) errs.push(models[k] + ' ' + res.getResponseCode() + ' ' + String((j.error && j.error.message) || '').slice(0, 80));
       if ([404, 429, 500, 503].indexOf(res.getResponseCode()) < 0) break;   // 使えない・混んでいるときは次のモデルへ
     }
-    if (res.getResponseCode() !== 200) return { ok: false, error: 'AIの読みとりでエラー:' + ((j.error && j.error.message) || res.getResponseCode()) };
+    if (res.getResponseCode() !== 200) return { ok: false, error: 'AIの読みとりでエラー:' + errs.join(' / ') };
     text = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(p => p.text || '').join('');
   }
   const m = /\{[\s\S]*\}/.exec(text);
