@@ -1,10 +1,13 @@
 /* マークシートをスマホの中だけで読む(AIも通信も使わない)
    対応:解答番号1〜75が25行×3列、1行に①〜⑨⓪ がならぶシート(高崎商科大附属など)
-   もう1つの対応:解答番号1〜60が15行×4列、1行に①〜⑨ がならぶシート(健大高崎)。read60 で読む。答えは60行・1行9個
+   もう1つの対応:解答番号1〜60が15行×4列、1行に①〜⑨ がならぶシート(健大高崎)。readT で読む。答えは60行・1行9個
+   健大高崎の数学:左から17行・7行・15行の3列、①〜⑨⓪。答えは39行・1行10個
    omrSheet(gray, w, h) → {ok, rows:[{s:[10個の濃さ], c:[[x,y]…]}…75行]} 座標は渡した画像のもの */
 /* 色の写真(RGBA)→ 濃さ。赤ペン・青ペンなど色のついた書きこみは白にして消す(鉛筆と印刷の黒だけ残す) */
 function omrGray(d, n){
-  const hist = [0,1,2].map(()=>new Uint32Array(256)); for(let i=0;i<n;i+=7) for(let c=0;c<3;c++) hist[c][d[i*4+c]]++;
+  // 紙の白さは、写真の中の明るいところだけで決める(机が大きく写っていても、机の色につられない)
+  const lu = i=>d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11, lh = new Uint32Array(256); let ln = 0, p90 = 255; for(let i=0;i<n;i+=7){ lh[lu(i)|0]++; ln++; } for(let v=255,a=0;v>=0;v--){ a+=lh[v]; if(a>=ln*.1){ p90=v; break; } }
+  const hist = [0,1,2].map(()=>new Uint32Array(256)); for(let i=0;i<n;i+=7) if(lu(i)>=p90*.85) for(let c=0;c<3;c++) hist[c][d[i*4+c]]++;
   const med = hist.map(h=>{ let t=0, a=0; for(let v=0;v<256;v++) t+=h[v]; for(let v=0;v<256;v++){ a+=h[v]; if(a>=t*.6) return Math.max(40,v); } return 200; }), M = Math.max(...med), k = med.map(v=>M/v);
   const g = new Uint8Array(n);
   for(let i=0;i<n;i++){ const r=d[i*4]*k[0], b=d[i*4+2]*k[2], e=d[i*4+1]*k[1], mx=Math.max(r,e,b), mn=Math.min(r,e,b); g[i] = Math.min(255, mx + 4*Math.max(0, mx-mn-M*.10)); }
@@ -22,44 +25,54 @@ function omrTry(g, w, h, K){
   const R = Math.round(Math.max(w,h)/90), B = new Uint8Array(w*h);
   for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(g[y*w+x] < box(x-R,y-R,x+R+1,y+R+1)*K) B[y*w+x] = 1;
   // 2. つながった黒のかたまりから、25行の表のわくを3つさがす
-  const L = new Int32Array(w*h), st = new Int32Array(w*h), C = []; let id = 0;
+  const label = B=>{ const L = new Int32Array(w*h), st = new Int32Array(w*h), C = []; let id = 0;
   for(let p=0;p<w*h;p++){ if(!B[p]||L[p]) continue; id++; let n=0, sp=0; st[sp++]=p; L[p]=id;
     const e = {id, x0:w,y0:h,x1:0,y1:0, n:0, k:[1e9,-1e9,1e9,-1e9], c:[0,0,0,0]};
     while(sp){ const q = st[--sp], x = q%w, y = (q/w)|0; n++; if(x<e.x0)e.x0=x; if(x>e.x1)e.x1=x; if(y<e.y0)e.y0=y; if(y>e.y1)e.y1=y;
       const a=x+y, d=x-y; if(a<e.k[0]){e.k[0]=a;e.c[0]=q} if(a>e.k[1]){e.k[1]=a;e.c[2]=q} if(d<e.k[2]){e.k[2]=d;e.c[3]=q} if(d>e.k[3]){e.k[3]=d;e.c[1]=q}
       for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const X=x+dx,Y=y+dy; if(X<0||Y<0||X>=w||Y>=h) continue; const z=Y*w+X; if(B[z]&&!L[z]){ L[z]=id; st[sp++]=z; } } }
     e.n = n; const W=e.x1-e.x0, H=e.y1-e.y0; if(Math.max(W,H)>Math.max(w,h)*0.2 && Math.min(W,H)>30) C.push(e); }
+    return C; };
+  const C = label(B);
   const pt = q=>[q%w,(q/w)|0], D = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const T = C.map(e=>{ let c = e.c.map(pt); const a=(D(c[0],c[1])+D(c[3],c[2]))/2, b=(D(c[0],c[3])+D(c[1],c[2]))/2;
     if(a>b) c = [c[1],c[2],c[3],c[0]];            // 横向きの写真
     return {c, s:Math.min(a,b), l:Math.max(a,b)}; }).filter(t=>t.l/t.s>2.2 && t.l/t.s<4.2);
-  // 1〜60のシート(4列で1つの大きな表)。見出し1段+15行=16段が同じ高さ
-  const read60 = c=>{
-    const H = homog(c), at = (u,v)=>{ const d=H[6]*u+H[7]*v+1; return [(H[0]*u+H[1]*v+H[2])/d,(H[3]*u+H[4]*v+H[5])/d]; };
+  // 1つの大きな表になっているシート。見出し1段と各行が同じ高さ
+  //   n=1行のマークの数 / cols=列ごとの行数 / m=1つめのマークの位置 d=間隔 x=マークの横はば(列のはばに対して) / l=横の罫線をさがす範囲 / q=表の四すみ(右はし・いちばん下の段がどこか)
+  const LAY = [{n:9, cols:[15,15,15,15], m:.2096, d:.09, x:.0215, l:.03}, {n:10, cols:[17,7,15], m:.3266, d:.0706, x:.0145, l:.31}];
+  const readT = (c, L)=>{
+    const NC = L.cols.length, TB = Math.max(...L.cols)+1, F = 1/TB, H = mul3(homog(c), inv3(homog([[0,0],[1,0],[1,(L.cols[NC-1]+1)/TB],[0,(L.cols[0]+1)/TB]]))), at = (u,v)=>{ const d=H[6]*u+H[7]*v+H[8]; return [(H[0]*u+H[1]*v+H[2])/d,(H[3]*u+H[4]*v+H[5])/d]; };
     const px = (x,y)=>{ x|=0;y|=0; return x<0||y<0||x>=w||y>=h ? 255 : g[y*w+x]; };
     const bin = (x,y)=>{ x=Math.round(x);y=Math.round(y); return x<0||y<0||x>=w||y>=h ? 0 : B[y*w+x]; };
-    const rows = [], F = 1/16; let up = 0, good = 0, worst = 1;
-    for(let q=0;q<4;q++){
-      const hz = v=>{ let s=0; for(let i=0;i<50;i++){ const [x,y]=at((q+.03+.94*i/49)/4,v); s+=Math.max(bin(x,y),.9*bin(x,y-1),.9*bin(x,y+1),.9*bin(x-1,y),.9*bin(x+1,y)); } return s/50; };
+    const rows = [], md = L.cols.map(n=>(n+1)>>1); let up = 0, good = 0, all = 0, worst = 1;
+    for(let q=0;q<NC;q++){ const NR = L.cols[q], mid = md[q]; all += NR+1;
+      const hz = v=>{ let s=0; for(let i=0;i<50;i++){ const [x,y]=at((q+L.l+(.97-L.l)*i/49)/NC,v); s+=Math.max(bin(x,y),.9*bin(x,y-1),.9*bin(x,y+1),.9*bin(x-1,y),.9*bin(x+1,y)); } return s/50; };
       // 紙のたわみ:この列ぜんたいの上下のずれ → 線ごとの細かいずれ
-      let o=0, ob=-1; for(let k=-14;k<=14;k++){ let t=-Math.abs(k)*.03; for(let r=1;r<16;r++) t+=hz(F*(r+k/28)); if(t>ob){ ob=t; o=k/28; } }
-      const ln=[]; let po=o; for(let r=0;r<=16;r++){ let b=-1,bo=po; for(let k=-10;k<=10;k++){ const z=po+k*.03, t=hz(F*(r+z))-Math.abs(k)*.02; if(t>b){ b=t; bo=z; } } if(b>.55){ good++; po=bo; } else bo=po; ln.push(F*(r+bo)); }
-      const ring = (u0,du,r,dw)=>{ const v=(ln[r]+ln[r+1])/2, dv=ln[r+1]-ln[r]; let s=0; for(let k=0;k<9;k++) for(let a=0;a<12;a++){ const t=a*Math.PI/6, [x,y]=at((q+u0+du*k+.0215*Math.cos(t))/4, v+dv*(dw+.32*Math.sin(t))); s+=bin(x,y); } return s; };
-      let U0=.2096, DU=.09, b=-1; for(let p=-6;p<=6;p++) for(let m=-14;m<=14;m++){ const du=.09+p*.0006, u0=.2096+m*.004; let s=-Math.abs(p)*2-Math.abs(m); for(let r=1;r<16;r+=2) s+=ring(u0,du,r,0); if(s>b){ b=s; U0=u0; DU=du; } }
+      let o=0, ob=-1; for(let k=-14;k<=14;k++){ let t=-Math.abs(k)*.08*NR/15; for(let r=1;r<=NR;r++) t+=hz(F*(r+k/28))**3; if(t>ob){ ob=t; o=k/28; } }
+      const ln=[]; let po=o; for(let r=0;r<=NR+1;r++){ let b=-1,bo=po; for(let k=-10;k<=10;k++){ const z=po+k*.03, t=hz(F*(r+z))-Math.abs(k)*.02; if(t>b){ b=t; bo=z; } } if(b>.55){ good++; po=bo; } else bo=po; ln.push(F*(r+bo)); }
+      const ring = (u0,du,r,dw)=>{ const v=(ln[r]+ln[r+1])/2, dv=ln[r+1]-ln[r]; let s=0; for(let k=0;k<L.n;k++) for(let a=0;a<12;a++){ const t=a*Math.PI/6, [x,y]=at((q+u0+du*k+L.x*Math.cos(t))/NC, v+dv*(dw+.32*Math.sin(t))); s+=bin(x,y); } return s; };
+      let U0=L.m, DU=L.d, b=-1; const e1 = L.d/150, e2 = L.d/22.5; for(let p=-6;p<=6;p++) for(let m=-14;m<=14;m++){ const du=L.d+p*e1, u0=L.m+m*e2; let s=-Math.abs(p)*2-Math.abs(m); for(let r=1;r<=NR;r+=2) s+=ring(u0,du,r,0); if(s>b){ b=s; U0=u0; DU=du; } }
       let pu=0, bu8=0; const lo = [];
-      const fit = (r,p0)=>{ let b=-1,B0=0,W0=0; for(let i=-7;i<=7;i++) for(let j=-3;j<=3;j++){ const m=p0+i, s=ring(U0+m*.004,DU,r,j*.05)-Math.abs(i)*1.6-Math.abs(j)*.8; if(s>b){ b=s; B0=m; W0=j*.05; } } return [B0,W0,b]; };
-      const fs = []; pu = fit(8,0)[0]; bu8 = pu; for(let r=8;r<16;r++){ fs[r]=fit(r,pu); pu=fs[r][0]; } pu = bu8; for(let r=7;r>0;r--){ fs[r]=fit(r,pu); pu=fs[r][0]; }
+      const fit = (r,p0)=>{ let b=-1,B0=0,W0=0; for(let i=-7;i<=7;i++) for(let j=-3;j<=3;j++){ const m=p0+i, s=ring(U0+m*e2,DU,r,j*.05)-Math.abs(i)*1.6-Math.abs(j)*.8; if(s>b){ b=s; B0=m; W0=j*.05; } } return [B0,W0,b]; };
+      const fs = []; pu = fit(mid,0)[0]; bu8 = pu; for(let r=mid;r<=NR;r++){ fs[r]=fit(r,pu); pu=fs[r][0]; } pu = bu8; for(let r=mid-1;r>0;r--){ fs[r]=fit(r,pu); pu=fs[r][0]; }
+      // 半段ずれて見ていないか:半段ずらしたほうがマークの形に合うなら、読みまちがえるのでやめる
+      { let a0=0, a1=0; for(let r=2;r<NR;r++){ a0+=ring(U0+fs[r][0]*e2,DU,r,fs[r][1]); a1+=Math.max(ring(U0+fs[r][0]*e2,DU,r,.5),ring(U0+fs[r][0]*e2,DU,r,-.5)); } if(a1>a0*.9) worst = 0; }
       // 〇と〇のあいだは白いはず。黒ければ、表ではないものを見ている
-      let gb = 0; for(let r=1;r<16;r++) for(let k=0;k<8;k++){ const [x,y]=at((q+U0+fs[r][0]*.004+DU*(k+.5))/4,(ln[r]+ln[r+1])/2); gb+=bin(x,y); } if(gb>30) worst = 0;
-      let bu = 0; for(let r=1;r<16;r++){ const [m,dw,sc]=fs[r], v=(ln[r]+ln[r+1])/2, dv=ln[r+1]-ln[r], s=[], cc=[]; bu += sc/108/15;
-        for(let k=0;k<9;k++){ const u=U0+m*.004+DU*k, V=v+dw*dv; let sum=0,n=0; for(let i=-3;i<=3;i++) for(let j=-4;j<=4;j++){ const a=i/3.6,z=j/4.6; if(a*a+z*z>1) continue; const [x,y]=at((q+u+.0195*a)/4,V+dv*.29*z); sum+=px(x,y); n++; }
-          let P=0; for(const e of [-.5,.5]){ const [X,Y]=at((q+u+DU*e)/4,V); P=Math.max(P,px(X,Y),px(X+1,Y),px(X,Y+1),px(X-1,Y)); } s.push(1-(sum/n)/Math.max(40,P)); cc.push(at((q+u)/4,V)); }
+      let gb = 0; for(let r=1;r<=NR;r++) for(let k=0;k<L.n-1;k++){ const [x,y]=at((q+U0+fs[r][0]*e2+DU*(k+.5))/NC,(ln[r]+ln[r+1])/2); gb+=bin(x,y); } if(gb>NR*(L.n-1)/4) worst = 0;
+      let bu = 0; for(let r=1;r<=NR;r++){ const [m,dw,sc]=fs[r], v=(ln[r]+ln[r+1])/2, dv=ln[r+1]-ln[r], s=[], cc=[]; bu += sc/(12*L.n)/NR;
+        for(let k=0;k<L.n;k++){ const u=U0+m*e2+DU*k, V=v+dw*dv; let sum=0,n=0; for(let i=-3;i<=3;i++) for(let j=-4;j<=4;j++){ const a=i/3.6,z=j/4.6; if(a*a+z*z>1) continue; const [x,y]=at((q+u+L.x*.9*a)/NC,V+dv*.29*z); sum+=px(x,y); n++; }
+          let P=0; for(const e of [-.5,.5]){ const [X,Y]=at((q+u+DU*e)/NC,V); P=Math.max(P,px(X,Y),px(X+1,Y),px(X,Y+1),px(X-1,Y)); } s.push(1-(sum/n)/Math.max(40,P)); cc.push(at((q+u)/NC,V)); }
         rows.push({s, c:cc}); }
-      up += bu/4; worst = Math.min(worst,bu); }
-    return {rows, good, up, worst};
+      up += bu/NC; worst = Math.min(worst,bu); }
+    return {rows, good:good/all, up, worst};
   };
-  const big = C.map(e=>{ let c=e.c.map(pt); const a=(D(c[0],c[1])+D(c[3],c[2]))/2, b=(D(c[0],c[3])+D(c[1],c[2]))/2; if(a<b) c=[c[1],c[2],c[3],c[0]]; return {c, l:Math.max(a,b), k:Math.max(a,b)/Math.max(1,Math.min(a,b)), q:Math.min(D(c[0],c[1])/D(c[3],c[2]), D(c[3],c[2])/D(c[0],c[1]), D(c[0],c[3])/D(c[1],c[2]), D(c[1],c[2])/D(c[0],c[3]))}; }).filter(t=>t.q>.5&&t.k>1.7&&t.k<2.9&&t.l>Math.max(w,h)*.35).sort((a,b)=>b.l-a.l).slice(0,3);
-  for(const t of big){ const a=read60(t.c), f=[t.c[2],t.c[3],t.c[0],t.c[1]], b=read60(f), z=a.up>=b.up?a:b; if(z.good>=48 && z.worst>.5 && z.up>.58) return {ok:true, rows:z.rows}; }
+  const bigs = C=>C.map(e=>{ let c=e.c.map(pt); const a=(D(c[0],c[1])+D(c[3],c[2]))/2, b=(D(c[0],c[3])+D(c[1],c[2]))/2; if(a<b) c=[c[1],c[2],c[3],c[0]]; return {c, l:Math.max(a,b), k:Math.max(a,b)/Math.max(1,Math.min(a,b)), q:Math.min(D(c[0],c[1])/D(c[3],c[2]), D(c[3],c[2])/D(c[0],c[1]), D(c[0],c[3])/D(c[1],c[2]), D(c[1],c[2])/D(c[0],c[3]))}; }).filter(t=>t.q>.5&&t.k>1.7&&t.k<2.9&&t.l>Math.max(w,h)*.35).sort((a,b)=>b.l-a.l).slice(0,3);
+  let top = null; const look = C=>{ for(const t of bigs(C)) for(const L of LAY) for(const c of [t.c, [t.c[2],t.c[3],t.c[0],t.c[1]]]){ const z = readT(c,L); if(z.good>=.7 && z.worst>.5 && z.up>.58 && (!top || z.up>top.up)) top = z; } };
+  look(C);
+  if(!top && K>.89 && K<.95){   // 罫線が細くて切れているとき:黒を1まわり太らせて、つなげてから探す
+    const B2 = new Uint8Array(w*h); for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){ const p=y*w+x; if(B[p]) for(let d=-1;d<=1;d++){ B2[p-w+d]=1; B2[p+d]=1; B2[p+w+d]=1; } } look(label(B2)); }
+  if(top) return {ok:true, rows:top.rows};
   // 書きこみで表どうしがつながっているときのために、たての罫線だけからも表をさがす(左右のわく線+番号のしきり線)
   const byLines = ()=>{ for(const tr of [0,1]){
     const W = tr?h:w, H = tr?w:h, at = (x,y)=>tr?B[x*w+y]:B[y*w+x], V = new Uint8Array(W*H);
@@ -121,6 +134,8 @@ function homog(c){
   const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = c, sx=x0-x1+x2-x3, sy=y0-y1+y2-y3, dx1=x1-x2,dx2=x3-x2,dy1=y1-y2,dy2=y3-y2, d=dx1*dy2-dx2*dy1;
   const g=(sx*dy2-dx2*sy)/d, k=(dx1*sy-sx*dy1)/d; return [x1-x0+g*x1, x3-x0+k*x3, x0, y1-y0+g*y1, y3-y0+k*y3, y0, g, k];
 }
+function mul3(a,b){ const o=[]; for(let i=0;i<3;i++) for(let j=0;j<3;j++) o.push(a[i*3]*b[j]+a[i*3+1]*b[3+j]+(a.length>8?a[i*3+2]:i<2?a[i*3+2]:1)*(b.length>8?b[6+j]:j<2?b[6+j]:1)); return o; }
+function inv3(m){ const [a,b,c,d,e,f,g,h]=m, i=1; return [e*i-f*h, c*h-b*i, b*f-c*e, f*g-d*i, a*i-c*g, c*d-a*f, d*h-e*g, b*g-a*h, a*e-b*d]; }
 /* 濃さ → 塗った番号。白いマークにも数字が印刷されているので、番号ごと・行ごとの「ふつうの濃さ」を引いて比べる
    sure=false は、薄い・消しあと・2つ塗りなど、目で確かめてほしい行 */
 function omrPick(rows){
