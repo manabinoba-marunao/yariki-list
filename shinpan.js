@@ -285,7 +285,7 @@ function sjEikenSecs(gr, y){   // 級ごとの問題数。2024年度にリーデ
 function sjNew(){
   if(!sjMe() && !sjTeacher()) return;
   const E = {cat:SJ.cat, gr:sjGr(), round:kenteiRounds('英検')[0], day:'E', school:'', year:String(kakoLatest()), subj:'英語', title:'', secs:[], isNew:true};
-  if(E.cat==='英検') E.secs = sjEikenSecs(E.gr, parseInt(E.round,10)); else E.secs = [{n:'マーク', c:30, ch:'1〜4', t:''}];
+  if(E.cat==='英検') E.secs = sjEikenSecs(E.gr, parseInt(E.round,10)); else { E.secs = [{n:'マーク', c:30, ch:'1〜4', t:''}]; E.auto = true; }   // auto=写真から大問の形を作る
   SJ.E = E; SJ.detail = {}; SJ.msg = ''; SJ.pics.forEach(u=>URL.revokeObjectURL(u)); SJ.pics = []; sjGo('edit');
 }
 function sjEditOpen(id){
@@ -410,7 +410,8 @@ function sjOmrFill(K, P){
   return {n, used, unsure, over: last>Math.max(nA,nB)};
 }
 async function sjRead(mode, files){
-  const secs = (mode==='ans' ? SJ.K.secs.map(s=>({n:s.n, from:s.from||1, count:sjRows(s).length, choices:s.sheet||SJ_CH[s.ch]})) : SJ.E.secs.map(s=>({n:s.n, from:s.from||1, count:s.c, choices:SJ_CH[s.ch]})));
+  const secs = (mode==='ans' ? SJ.K.secs.map(s=>({n:s.n, from:s.from||1, count:sjRows(s).length, choices:s.sheet||SJ_CH[s.ch]})) : sjAuto(SJ.E) ? Array.from({length:10}, (_,i)=>({n:'大問'+(i+1), from:1, count:75, choices:'1234567890'}))
+    : SJ.E.secs.map(s=>({n:s.n, from:s.from||1, count:s.c, choices:/^[1-9]+$/.test(SJ_CH[s.ch])?'1234567890':SJ_CH[s.ch]})));
   let got = 0, err = '', note = ''; const view = SJ.view, hold = mode==='ans' ? SJ.K : SJ.E;
   for(let k=0;k<files.length;k++){
     SJ.fast = mode==='ans' && hold.secs.some(s=>s.sheet); SJ.busy = `審判が写真を読んでいます…${files.length>1?`(${k+1}/${files.length}枚目)`:''}`; sjDraw();
@@ -422,14 +423,14 @@ async function sjRead(mode, files){
     let r = null;
     try{
       const image = await shrinkImage(files[k], 2200);
-      for(let i=0;i<2;i++){ r = await api('readMark', {mode, image, mime:'image/jpeg', secs}); if(r && r.ok || !/high demand|overload|try again|unavailable|429|503|529/i.test(String(r && r.error || ''))) break; if(i<1) await new Promise(z=>setTimeout(z, 3000)); }
+      for(let i=0;i<2;i++){ r = await Promise.race([api('readMark', {mode, image, mime:'image/jpeg', secs}), new Promise(z=>setTimeout(()=>z({ok:false, error:'overload(60秒待っても返事なし)', late:1}), 60000))]); if(r && r.late) break; if(r && r.ok || !/high demand|overload|try again|unavailable|429|503|529/i.test(String(r && r.error || ''))) break; if(i<1) await new Promise(z=>setTimeout(z, 3000)); }
     }catch(e){ r = {ok:false, error:'写真を開けませんでした'}; }
     if(r && r.ok && Array.isArray(r.secs)){ const n = mode==='ans' ? sjMergeAns(r.secs) : sjMergeKey(hold, r.secs); if(n){ got += n; SJ.pics.push(URL.createObjectURL(files[k])); } }
-    else { const raw = String(r && r.error || ''); err = /unknown action/i.test(raw) ? '写真の読みとりは、先生がいま準備中です。下から手で入れれば、いますぐ採点できます。' : /high demand|overload|unavailable|429|503|529/i.test(raw) ? '写真を読むAIが混み合っていて、いまは読めません。下から手で入れるか、時間をおいてためしてね。' : '読みとれませんでした。'+esc_(raw.slice(0,120)); break; }
+    else { const raw = String(r && r.error || ''); err = /unknown action/i.test(raw) ? '写真の読みとりは、先生がいま準備中です。下から手で入れれば、いますぐ採点できます。' : /high demand|overload|unavailable|429|503|529/i.test(raw) ? '写真を読むAIが混み合っていて、いまは読めません。下から手で入れるか、時間をおいてためしてね。'+(mode==='key'?'急ぐときは、塾長に写真を渡してね。':'') : '読みとれませんでした。'+esc_(raw.slice(0,120)); break; }
   }
   SJ.busy = ''; SJ.fast = false; SJ.view = view;
   const lo = Object.keys(SJ.low).length;
-  SJ.msg = err || (!got ? '答えを見つけられませんでした。明るいところで、真上から大きく撮ってみてね。' : `${got}問を読みとりました。まちがえることもあるので、写真と見くらべてから進んでね。${mode==='ans'&&lo?`<b>黄色の${lo}問</b>は、空欄か、薄い・消しあとのある問題です。とくに確かめてね。`:''}${note}`);
+  SJ.msg = err || (!got ? '答えを見つけられませんでした。明るいところで、真上から大きく撮ってみてね。' : `${got}問を読みとりました。まちがえることもあるので、写真と見くらべてから進んでね。${mode==='ans'&&lo?`<b>黄色の${lo}問</b>は、空欄か、薄い・消しあとのある問題です。とくに確かめてね。`:''}${note}${mode==='key' && sjHoles(hold).length ? `<br><b>まだ入っていない答え:</b>${sjHoles(hold).join(' / ')}。下に入れるか、そこが写るように撮ってもう一度読みとってね。`:''}`);
   if(mode==='ans') sjDraft();
   sjDraw();
 }
@@ -441,8 +442,22 @@ function sjMergeAns(S){
     low.forEach(q=>{ const i = sjIdx(s, q, s.a.length); if(i>=0 && i<s.a.length) SJ.low[si+'-'+i] = 1; }); });
   return n;
 }
+/* まだ手で何も入れていない入試・模試は、写真の「大問ごと」の形をそのまま使う */
+function sjAuto(E){ return !!E.auto && (E.made || E.secs.every(s=>!String(s.t||'').trim())); }
+/* 出てきた答えの番号に合う選択肢の種類 */
+function sjFitCh(vals, now){ if(vals.includes('0')) return '1〜9・0'; const m = Math.max(0, ...vals.filter(v=>/[1-9]/.test(v)).map(Number)), o = [4,5,6,8,9].find(k=>k>=m)||9;
+  return now && /^[1-9]+$/.test(SJ_CH[now]) && SJ_CH[now].length>=o ? now : '1〜'+o; }
+/* 答えが抜けている問の番号 */
+function sjHoles(E){ return E.secs.map(s=>{ const t = sjClean(s).t, L = []; for(let i=0;i<s.c;i++) if(!t[i]||t[i]==='?') L.push(sjNo(s,i)); return L.length ? `${esc_(s.n)}の ${L.slice(0,12).join('・')}${L.length>12?'…':''}` : ''; }).filter(x=>x); }
 function sjMergeKey(E, S){
   let n = 0;
+  if(sjAuto(E)){
+    const got = S.map(x=>({i:Number(x.i), q:Object.keys(x.a||{}).map(Number).filter(q=>q>0&&q<=120).sort((a,b)=>a-b)})).filter(x=>x.i>=0&&x.i<10&&x.q.length).sort((a,b)=>a.i-b.i); if(!got.length) return 0;
+    if(!E.made){ E.secs = []; E.made = true; }
+    let last = 0; got.forEach(x=>{ while(E.secs.length<=x.i) E.secs.push({n:'大問 '+(E.secs.length+1), c:1, ch:'1〜4', t:''}); const s = E.secs[x.i];
+      if(!s.t){ s.from = last && x.q[0]===last+1 ? x.q[0] : 1; s.c = x.q[x.q.length-1]-s.from+1; } last = x.q[x.q.length-1]; });
+  }
+  S.forEach(x=>{ const s = E.secs[Number(x.i)]; if(s && /^[1-9]+$/.test(SJ_CH[s.ch])) s.ch = sjFitCh(Object.values(x.a||{}).map(v=>String(v).normalize('NFKC')), s.ch); });
   S.forEach(x=>{ const s = E.secs[Number(x.i)]; if(!s) return; const ch = sjChars(s), t = sjClean(s).t, from = s.from||1;
     const qs = Object.keys(x.a||{}).map(Number).filter(q=>q>=from && q<from+120); if(!qs.length) return;
     s.c = Math.max(s.c, Math.max(...qs)-from+1);
