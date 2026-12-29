@@ -7643,6 +7643,7 @@ function medalSVG(b, px, noRibbon){
    絵は 100×100 の座標で、頭(黒丸)は 中心(50,62)・半径23。上は y=39 が頭のてっぺん */
 const HATS = [
   { id:'globe',   name:'地球のかぶりもの',   cond:'社会「世界地図」をぜんぶマル',   rank:2, re:/^社会\/地図・地名\/世界地図$/ },
+  { id:'flagglobe', name:'国旗の地球儀',     cond:'社会「国旗(世界197か国)」をぜんぶマル', rank:3, re:/^社会\/地図・地名\/国旗/ },
   { id:'fuji',    name:'富士山ハット',       cond:'社会「日本地図」をぜんぶマル',   rank:2, re:/^社会\/地図・地名\/日本地図$/ },
   { id:'crown',   name:'王冠',               cond:'社会「首都」をぜんぶマル',       rank:2, re:/^社会\/地図・地名\/首都$/ },
   { id:'aviator', name:'パイロット帽',       cond:'社会「世界の国々」をぜんぶマル', rank:1, re:/^社会\/地図・地名\/世界の国々$/ },
@@ -7695,6 +7696,13 @@ function hatArt(id){
   const u = 'h' + (++HAT_N);
   const star = (cx, cy, r, f) => { let p = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; p += `${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)} `; } return `<polygon points="${p}" fill="${f}" stroke="#7a5a08" stroke-width=".6" stroke-linejoin="round"/>`; };
   const A = {
+  flagglobe: `<defs><radialGradient id="${u}o" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#7fd0ff"/><stop offset=".6" stop-color="#1f7fd6"/><stop offset="1" stop-color="#0b3f86"/></radialGradient>
+      <mask id="${u}m"><rect width="100" height="100" fill="#fff"/><circle cx="50" cy="62.5" r="19.5" fill="#000"/></mask></defs>
+    <path d="M40,7.5 A41,41 0 0 1 60,87.5" fill="none" stroke="#e0a82a" stroke-width="2.4"/><circle cx="40" cy="7.5" r="2.6" fill="#ffd75e"/><circle cx="60" cy="87.5" r="2.6" fill="#ffd75e"/>
+    <g mask="url(#${u}m)"><circle cx="50" cy="47.5" r="38" fill="url(#${u}o)"/><path d="M28,20 Q48,6 70,18 Q62,26 48,24 Q36,30 28,20Z" fill="#4cc56b"/>
+      <path d="M16,32 Q50,20 84,32" fill="none" stroke="#ffd75e" stroke-width="1.2"/>
+      <g stroke="#fff" stroke-width=".8"><rect x="21" y="29.5" width="11" height="8" fill="#0a8f3c"/><rect x="33.5" y="27" width="11" height="8" fill="#e30a17"/><rect x="46" y="26.5" width="11" height="8" fill="#fff"/><rect x="58.5" y="27.5" width="11" height="8" fill="#ffd21f"/><rect x="71" y="30" width="9" height="8" fill="#0b3f86"/></g><circle cx="51.5" cy="30.5" r="2.4" fill="#d0021b"/></g>
+    <circle cx="50" cy="62.5" r="19.5" fill="none" stroke="#e0a82a" stroke-width="2.2"/>`,
   globe: `<defs><radialGradient id="${u}o" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#7fd0ff"/><stop offset=".6" stop-color="#1f7fd6"/><stop offset="1" stop-color="#0b3f86"/></radialGradient>
       <clipPath id="${u}c"><circle cx="50" cy="56" r="34"/></clipPath><mask id="${u}m"><rect width="100" height="100" fill="#fff"/><circle cx="50" cy="64" r="19.5" fill="#000"/></mask></defs>
     <g mask="url(#${u}m)"><circle cx="50" cy="56" r="34" fill="url(#${u}o)"/>
