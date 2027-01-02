@@ -29,11 +29,11 @@ const SJ_SUBJ = ['英語','数学','国語','理科','社会'];
 function sjNyuSort(y, subj){ return `${y}-${9-SJ_SUBJ.indexOf(subj)}`; }
 /* nyushi_kotae.js の1区分 → 答え・ラベル・つながり */
 function sjNyuSec(x, [n, from, ch, t, pt, row]){
-  const s = {n:'大問 '+n, ch, a:'', from}; if(x.sheet) s.sheet = x.sheet; if(row) s.row = row;
+  const s = {n:'大問 '+n, ch, a:'', from}; if(x.sheet) s.sheet = x.sheet; if(row) s.row = row; if(x.rows) s.rows = x.rows;
   const pts = ()=>{ if(pt){ const L = pt.split(' ').flatMap(z=>{ const [v,k] = z.split('*').map(Number); return Array(k).fill(v); }); s.p = {}; sjUnits(s).forEach((u,i)=>s.p[u.q[0]] = L[i]); } return s; };
   if(!t.includes('=')){ s.a = t.replace(/\s/g,''); return pts(); }
   s.lb = []; s.link = {}; if(x.nn) s.nn = 1;
-  t.split(' ').forEach(z=>{ const i = z.indexOf('='), two = z[i+1]==='+'; [...z.slice(i+(two?2:1))].forEach((c,j)=>{ if(j) s.link[s.a.length] = two||x.multi?'s':'k'; s.lb.push(j?'':z.slice(0,i)); s.a += c; }); });
+  t.split(' ').forEach(z=>{ const i = z.indexOf('='), two = z[i+1]==='+' || z[i+1]==='%'; if(z[i+1]==='%') (s.part = s.part||{})[s.a.length] = 1; [...z.slice(i+(two?2:1))].forEach((c,j)=>{ if(j) s.link[s.a.length] = two||x.multi?'s':'k'; s.lb.push(j?'':z.slice(0,i)); s.a += c; }); });
   return pts(); }
 function sjOkLabel(k){ return k.src ? (k.src==='公式'?'✓ 公式の解答':'✓ 解答集の答え') : k.okT ? '✓ 先生が確認ずみ' : '先生の確認まち'; }
 const SJ = {view:'home', cat:'英検', keys:null, err:'', K:null, A:[], G:[], low:{}, pics:[], rec:null, show:false, fresh:false, E:null, detail:{}, busy:''};
@@ -87,9 +87,9 @@ function sjGrade(K, A, G){
   const R = {ok:0, n:0, pts:0, max:0, real:0, luck:0, blank:0, mk:[], secs:[], units:[]};
   K.secs.forEach((s,si)=>{
     const a = [...(A[si]||'')], g = [...(G[si]||'')], key = [...s.a], mk = [], S = {n:s.n, ok:0, cnt:0, pts:0, max:0}, ch = sjChars(s).length;
-    const add = (qs, ok, p, t)=>{
+    const add = (qs, ok, p, t, part)=>{
       const luck = qs.some(i=>g[i]==='1'), blank = qs.every(i=>!a[i]||a[i]==='_');
-      S.cnt++; S.max += p; if(ok){ S.ok++; S.pts += p; if(luck) R.luck++; else R.real++; } else if(blank) R.blank++;
+      S.cnt++; S.max += p; if(ok){ S.ok++; S.pts += p; if(luck) R.luck++; else R.real++; } else { if(part) S.pts += part; if(blank) R.blank++; }
       qs.forEach(i=>mk[i] = ok ? (luck?'l':'o') : (!a[i]||a[i]==='_') ? 'b' : 'x');
       R.units.push({p, pr: t==='s' ? qs.reduce((x,_,j)=>x*(j+1)/(ch-j), 1) : qs.reduce((x,i)=>x*(key[i]==='*'?1:1/ch), 1)});
     };
@@ -97,7 +97,7 @@ function sjGrade(K, A, G){
       if(u.t==='j'){
         const rest = u.q.map(i=>key[i]);
         u.q.forEach(i=>{ let j = rest.indexOf(a[i]); if(j<0 && a[i] && a[i]!=='_') j = rest.indexOf('*'); if(j>=0) rest.splice(j,1); add([i], j>=0, sjPt(s,i)); });
-      } else if(u.t==='s') add(u.q, u.q.map(i=>key[i]).sort().join('')===u.q.map(i=>a[i]||'_').sort().join(''), sjPt(s,u.q[0]), 's');
+      } else if(u.t==='s') add(u.q, u.q.map(i=>key[i]).sort().join('')===u.q.map(i=>a[i]||'_').sort().join(''), sjPt(s,u.q[0]), 's', (s.part||{})[u.q[0]] ? u.q.filter(i=>u.q.some(j=>a[j]===key[i])).length*sjPt(s,u.q[0])/u.q.length : 0);
       else add(u.q, u.q.every(i=>key[i]==='*' || key[i]===a[i]), sjPt(s,u.q[0]));
     });
     R.mk.push(mk); R.secs.push(S); R.ok += S.ok; R.n += S.cnt; R.pts += S.pts; R.max += S.max;
@@ -290,7 +290,7 @@ function sjNew(){
 }
 function sjEditOpen(id){
   const k = SJ.keys[id]; if(!k || !sjCanEdit(k)) return;
-  SJ.E = Object.assign(JSON.parse(JSON.stringify(k)), {isNew:false}); SJ.E.secs = SJ.E.secs.map(s=>({n:s.n, c:s.a.length, ch:s.ch, t:sjNumSec(s)?sjUnits(s).map(u=>u.q.map(i=>s.a[i]).join('')).join(' '):s.a, from:s.from||1, pt:s.pt, p:s.p||{}, link:s.link||{}, lb:s.lb, nn:s.nn, sheet:s.sheet, row:s.row}));
+  SJ.E = Object.assign(JSON.parse(JSON.stringify(k)), {isNew:false}); SJ.E.secs = SJ.E.secs.map(s=>({n:s.n, c:s.a.length, ch:s.ch, t:sjNumSec(s)?sjUnits(s).map(u=>u.q.map(i=>s.a[i]).join('')).join(' '):s.a, from:s.from||1, pt:s.pt, p:s.p||{}, link:s.link||{}, lb:s.lb, nn:s.nn, sheet:s.sheet, row:s.row, rows:s.rows, part:s.part}));
   SJ.detail = {}; SJ.msg = ''; SJ.pics.forEach(u=>URL.revokeObjectURL(u)); SJ.pics = []; sjGo('edit');
 }
 function sjTitle(E){ return E.cat==='英検' ? `英検${E.gr} ${kakoLong(E.round)}${E.day?' '+sjDay(E.round,E.day):''}` : E.cat==='入試' ? `${E.school.trim()} ${kakoLong(Number(E.year))} ${E.subj}` : E.title.trim(); }
@@ -352,7 +352,7 @@ async function sjSaveKey(btn){
     if(bad || t.length!==s.c || t.includes('?')) return showToast(`「${s.n}」の答えが問題数と合っていません`, 4000);
     const o = {n:s.n.trim()||'マーク', ch:s.ch, a:t.join('')}; if(s.from>1) o.from = s.from; if(s.pt!=null) o.pt = s.pt;
     const keep = x=>Object.fromEntries(Object.entries(x||{}).filter(([q])=>Number(q)<s.c)); const p = keep(s.p), l = keep(s.link);
-    if(Object.keys(p).length) o.p = p; if(Object.keys(l).length) o.link = l; if(s.lb && s.lb.length===s.c){ o.lb = s.lb; if(s.nn) o.nn = 1; } if(s.sheet) o.sheet = s.sheet; if(s.row) o.row = s.row; secs.push(o); }
+    if(Object.keys(p).length) o.p = p; if(Object.keys(l).length) o.link = l; if(s.lb && s.lb.length===s.c){ o.lb = s.lb; if(s.nn) o.nn = 1; } if(s.sheet) o.sheet = s.sheet; if(s.row) o.row = s.row; if(s.rows) o.rows = s.rows; if(s.part && s.lb && s.lb.length===s.c) o.part = s.part; secs.push(o); }
   btn.disabled = true; btn.textContent = '保存しています…';
   await sjLoad(true);   // ほかの人が先に入れていないか確かめる
   const id = !E.isNew ? E.id : E.cat==='英検' ? sjEikenId(E.gr, E.round, E.day) : 'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -381,14 +381,14 @@ function sjPhoto(mode){
   inp.onchange = ()=>{ const f = [...(inp.files||[])].slice(0,4); if(f.length) sjRead(mode, f); };
   inp.click();
 }
-/* 解答番号1〜75・1〜60のシートと健大高崎の数学のシートは、スマホの中だけで読む(omr.js。AIの混雑に左右されない) */
+/* 解答番号1〜75・1〜60・1〜100のシートと健大高崎・農大二高の数学のシートは、スマホの中だけで読む(omr.js。AIの混雑に左右されない) */
 async function sjOmr(K, file){
   const url = URL.createObjectURL(file), img = await new Promise((ok,ng)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = ng; i.src = url; });
   const k = Math.min(1, 2000/Math.max(img.width,img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
   const x = c.getContext('2d', {willReadFrequently:true}); x.drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
   const d = x.getImageData(0,0,c.width,c.height).data, g = omrGray(d, c.width*c.height);
-  const R = omrSheet(g, c.width, c.height); if(!R.ok) return null;
-  const sh = K.secs[0].row ? 39 : K.secs[0].sheet==='123456789' ? 60 : K.secs[0].sheet ? 75 : 0; if(sh && sh!==R.rows.length) return {wrong:1};   // ちがう形のシート
+  const rw = K.secs[0].rows, R = omrSheet(g, c.width, c.height, rw); if(!R.ok) return rw ? {miss:1} : null;
+  const sh = K.secs[0].rows || (K.secs[0].row ? 39 : K.secs[0].sheet==='123456789' ? 60 : K.secs[0].sheet ? 75 : 0); if(R.two) return {two:1}; if(rw && R.rows.length===75) return {miss:1}; if(sh && sh!==R.rows.length) return {wrong:1};   // ちがう形のシート
   const P = omrPick(R.rows), out = sjOmrFill(K, P);
   x.lineWidth = 4; const w = Math.hypot(R.rows[0].c[1][0]-R.rows[0].c[0][0], R.rows[0].c[1][1]-R.rows[0].c[0][1])*.75;   // 読みとったマークに色をつけて見せる
   P.forEach((p,i)=>{ if(!out.used.has(i+1)) return; x.strokeStyle = p.sure ? '#0a9d58' : '#e07b00'; p.m.forEach(v=>{ const q = R.rows[i].c[(Number(v)+9)%10]; x.beginPath(); x.arc(q[0],q[1],w,0,7); x.stroke(); }); });
@@ -400,7 +400,7 @@ function sjOmrMap(K, one){
 }
 function sjOmrFill(K, P){
   const A = sjOmrMap(K,true), Bm = sjOmrMap(K,false), nA = Math.max(...A.map(m=>m.no)), nB = Math.max(...Bm.map(m=>m.no));
-  const rw = K.secs.some(s=>s.row);   // シートの行が決まっている教科(健大高崎の数学)は、番号の見分けをしない
+  const rw = K.secs.some(s=>s.row||s.rows);   // シートの行が決まっている教科(健大高崎の数学・農大二高)は、番号の見分けをしない
   let last = 0; P.forEach((p,i)=>{ if(p.m.length) last = i+1; });
   const multi = A.some(m=>m.g.length>1 && (P[m.no-1]||{m:[]}).m.length>1), sep = !rw && nB>nA && !multi && last>nA && last<=nB, unsure = !rw && nB>nA && !multi && !sep && last<nA;
   const M = sep ? Bm : A, first = Math.min(999, ...A.filter(m=>m.g.length>1).map(m=>m.no)), used = new Set(); let n = 0;
@@ -419,6 +419,8 @@ async function sjRead(mode, files){
     SJ.fast = mode==='ans' && hold.secs.some(s=>s.sheet); SJ.busy = `審判が写真を読んでいます…${files.length>1?`(${k+1}/${files.length}枚目)`:''}`; sjDraw();
     if(mode==='ans' && typeof omrSheet!=='undefined'){
       await new Promise(z=>setTimeout(z,40)); let o = null; try{ o = await sjOmr(hold, files[k]); }catch(e){ console.error(e); }
+      if(o && o.two){ err = 'マークシートが2枚写っています。1枚ずつ撮ってね。'; break; }
+      if(o && o.miss){ err = 'シートの表を見つけられませんでした。答えの表が4列ぜんぶ入るように、明るいところで真上から撮ってみてね。'; break; }
       if(o && o.wrong){ err = 'えらんだ教科とちがう形のシートのようです。教科と年度、写真を確かめてね。'; break; }
       if(o){ got += o.n; SJ.pics.push(o.pic); if(o.over) note = 'この教科の問題数より後ろの番号にもマークがあります。教科や年度が合っているか確かめてね。'; else if(o.unsure) note = '2つ以上えらぶ問題の番号がはっきりしません。黄色のところを確かめてね。'; continue; }
       if(hold.secs.some(s=>s.nn)){ err = 'シートの表を見つけられませんでした。答えの表がぜんぶ入るように、真上から撮ってみてね。'; break; }

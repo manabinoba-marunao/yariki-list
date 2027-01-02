@@ -2,6 +2,7 @@
    対応:解答番号1〜75が25行×3列、1行に①〜⑨⓪ がならぶシート(高崎商科大附属など)
    もう1つの対応:解答番号1〜60が15行×4列、1行に①〜⑨ がならぶシート(健大高崎)。readT で読む。答えは60行・1行9個
    健大高崎の数学:左から17行・7行・15行の3列、①〜⑨⓪。答えは39行・1行10個
+   農大二高:25行×4列(1〜100)、①〜⑨⓪。答えは100行。数学は左の列が8行+15行の2つの表にわかれ、答えは98行(第1問8・第2問15・第3〜5問25ずつ)
    omrSheet(gray, w, h) → {ok, rows:[{s:[10個の濃さ], c:[[x,y]…]}…75行]} 座標は渡した画像のもの */
 /* 色の写真(RGBA)→ 濃さ。赤ペン・青ペンなど色のついた書きこみは白にして消す(鉛筆と印刷の黒だけ残す) */
 function omrGray(d, n){
@@ -13,9 +14,9 @@ function omrGray(d, n){
   for(let i=0;i<n;i++){ const r=d[i*4]*k[0], b=d[i*4+2]*k[2], e=d[i*4+1]*k[1], mx=Math.max(r,e,b), mn=Math.min(r,e,b); g[i] = Math.min(255, mx + 4*Math.max(0, mx-mn-M*.10)); }
   return g;
 }
-function omrSheet(g, w, h){
-  let r; for(const k of [.90,.94,.96,.85]){ r = omrTry(g, w, h, k); if(r.ok) break; }
-  return r;
+function omrSheet(g, w, h, want){   // want=はずの行数。ちがう形に見えたら、線の拾い方を変えてもう少しさがす
+  let r, o = null; for(const k of [.90,.94,.96,.85]){ r = omrTry(g, w, h, k); if(r.ok){ if(!want || r.rows.length===want) return r; o = o||r; } }
+  return o || r;
 }
 function omrTry(g, w, h, K){
   // 1. まわりより暗いところを黒にする(影があっても線が残る)
@@ -25,13 +26,14 @@ function omrTry(g, w, h, K){
   const R = Math.round(Math.max(w,h)/90), B = new Uint8Array(w*h);
   for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(g[y*w+x] < box(x-R,y-R,x+R+1,y+R+1)*K) B[y*w+x] = 1;
   // 2. つながった黒のかたまりから、25行の表のわくを3つさがす
-  const label = B=>{ const L = new Int32Array(w*h), st = new Int32Array(w*h), C = []; let id = 0;
+  const SM = [];   // 小さめのわく(農大二高の数学の第1問・第2問)
+  const label = B=>{ SM.length = 0; const L = new Int32Array(w*h), st = new Int32Array(w*h), C = []; let id = 0;
   for(let p=0;p<w*h;p++){ if(!B[p]||L[p]) continue; id++; let n=0, sp=0; st[sp++]=p; L[p]=id;
     const e = {id, x0:w,y0:h,x1:0,y1:0, n:0, k:[1e9,-1e9,1e9,-1e9], c:[0,0,0,0]};
     while(sp){ const q = st[--sp], x = q%w, y = (q/w)|0; n++; if(x<e.x0)e.x0=x; if(x>e.x1)e.x1=x; if(y<e.y0)e.y0=y; if(y>e.y1)e.y1=y;
       const a=x+y, d=x-y; if(a<e.k[0]){e.k[0]=a;e.c[0]=q} if(a>e.k[1]){e.k[1]=a;e.c[2]=q} if(d<e.k[2]){e.k[2]=d;e.c[3]=q} if(d>e.k[3]){e.k[3]=d;e.c[1]=q}
       for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const X=x+dx,Y=y+dy; if(X<0||Y<0||X>=w||Y>=h) continue; const z=Y*w+X; if(B[z]&&!L[z]){ L[z]=id; st[sp++]=z; } } }
-    e.n = n; const W=e.x1-e.x0, H=e.y1-e.y0; if(Math.max(W,H)>Math.max(w,h)*0.2 && Math.min(W,H)>30) C.push(e); }
+    e.n = n; const W=e.x1-e.x0, H=e.y1-e.y0; if(Math.max(W,H)>Math.max(w,h)*0.2 && Math.min(W,H)>30) C.push(e); else if(Math.min(W,H)>Math.max(w,h)*.06) SM.push(e); }
     return C; };
   const C = label(B);
   const pt = q=>[q%w,(q/w)|0], D = (a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -95,27 +97,47 @@ function omrTry(g, w, h, K){
       if(tr) c = [c[1],c[2],c[3],c[0]];
       if(!T.some(t=>D(t.c[0],c[0])+D(t.c[2],c[2])<l*.05 || D(t.c[2],c[0])+D(t.c[0],c[2])<l*.05)) T.push({c, s:d, l}); })); } };
   // 3. 1つの表の中の、各マークの位置と濃さ
-  const read = c=>{
+  //   G=表の形:NR 行数 / V0 見出しの高さ / U0 1つめのマークの位置 / DU 間隔
+  const SHO = {NR:25, V0:.0385, U0:.2655, DU:.0777}, NOU = {NR:25, V0:.0385, U0:.222, DU:.0818}, NOU1 = {NR:8, V0:.112, U0:.222, DU:.0818}, NOU2 = {NR:15, V0:.0625, U0:.222, DU:.0818};
+  const read = (c, G=SHO)=>{ const NR = G.NR;
     const H = homog(c), at = (u,v)=>{ const d=H[6]*u+H[7]*v+1; return [(H[0]*u+H[1]*v+H[2])/d,(H[3]*u+H[4]*v+H[5])/d]; };
     const px = (x,y)=>{ x|=0;y|=0; return x<0||y<0||x>=w||y>=h ? 255 : g[y*w+x]; };
     const bin = (x,y)=>{ x=Math.round(x);y=Math.round(y); return x<0||y<0||x>=w||y>=h ? 0 : B[y*w+x]; };
-    const V0=.0385, DV=(1-V0)/25, hz = v=>{ let s=0; for(let i=0;i<60;i++){ const [x,y]=at(.02+.96*i/59,v); s+=Math.max(bin(x,y),.9*bin(x,y-1),.9*bin(x,y+1),.7*bin(x,y-2),.7*bin(x,y+2),.7*bin(x-1,y),.7*bin(x+1,y)); } return s/60; };
+    const V0=G.V0, DV=(1-V0)/NR, hz = v=>{ let s=0; for(let i=0;i<60;i++){ const [x,y]=at(.02+.96*i/59,v); s+=Math.max(bin(x,y),.9*bin(x,y-1),.9*bin(x,y+1),.7*bin(x,y-2),.7*bin(x,y+2),.7*bin(x-1,y),.7*bin(x+1,y)); } return s/60; };
     // 罫線に合わせて行の位置を直す(紙のたわみ)
-    const ln = []; for(let r=0;r<=25;r++){ const v0=V0+DV*r; let b=0,bv=v0; for(let k=-12;k<=12;k++){ const v=v0+DV*k/30, s=hz(v)-Math.abs(k)*.004; if(s>b){b=s;bv=v;} } ln.push([bv,b]); }
+    const ln = []; for(let r=0;r<=NR;r++){ const v0=V0+DV*r; let b=0,bv=v0; for(let k=-12;k<=12;k++){ const v=v0+DV*k/30, s=hz(v)-Math.abs(k)*.004; if(s>b){b=s;bv=v;} } ln.push([bv,b]); }
     const good = ln.filter(z=>z[1]>.6).length;
-    let U0=.2655, DU=.0777;   // 1つめのマークの位置と間隔(紙の曲がりで少し変わるので、表ごとに合わせる)
+    let U0=G.U0, DU=G.DU;   // 1つめのマークの位置と間隔(紙の曲がりで少し変わるので、表ごとに合わせる)
     const vv = r=>(ln[r][0]+ln[r+1][0])/2, ringAt = (u,v,d)=>{ let s=0; for(let a=0;a<12;a++){ const t=a*Math.PI/6, [x,y]=at(u+.0215*Math.cos(t), v+d*.30*Math.sin(t)); s+=bin(x,y); } return s; };
-    { let b=-1, B0=U0, B1=DU; for(let p=-7;p<=7;p++) for(let q=-12;q<=12;q++){ const du=.0777+p*.0006, u0=.2655+q*.003; let s=-Math.abs(p)*2-Math.abs(q)*2; for(let r=1;r<25;r+=2) for(let k=0;k<10;k++) s+=ringAt(u0+du*k, vv(r), ln[r+1][0]-ln[r][0]); if(s>b){ b=s; B0=u0; B1=du; } } U0=B0; DU=B1; }
+    { let b=-1, B0=U0, B1=DU; for(let p=-7;p<=7;p++) for(let q=-12;q<=12;q++){ const du=G.DU+p*.0006, u0=G.U0+q*.003; let s=-Math.abs(p)*2-Math.abs(q)*2; for(let r=1;r<NR;r+=2) for(let k=0;k<10;k++) s+=ringAt(u0+du*k, vv(r), ln[r+1][0]-ln[r][0]); if(s>b){ b=s; B0=u0; B1=du; } } U0=B0; DU=B1; }
     const rows = []; let up = 0, pu = 0;   // pu=前の行の横ずれ(紙のたわみは少しずつ変わる)
-    for(let r=0;r<25;r++){ const v=(ln[r][0]+ln[r+1][0])/2, dv=(ln[r+1][0]-ln[r][0]);
+    for(let r=0;r<NR;r++){ const v=(ln[r][0]+ln[r+1][0])/2, dv=(ln[r+1][0]-ln[r][0]);
       const ring = (du,dw)=>{ let s=0; for(let k=0;k<10;k++) for(let a=0;a<12;a++){ const t=a*Math.PI/6, [x,y]=at(U0+DU*k+du+.0215*Math.cos(t), v+dw+dv*.30*Math.sin(t)); s+=bin(x,y); } return s; };
       let b=-1,bu=0,bw=0; for(let i=-9;i<=9;i++) for(let j=-3;j<=3;j++){ const s=ring(i*.003,j*dv*.05)-Math.abs(i-pu)*(r?1.6:.4)-Math.abs(j)*.8; if(s>b){b=s;bu=i*.003;bw=j*dv*.05;} }
       pu = Math.round(bu/.003); up += b/120; const s=[], cc=[]; for(let k=0;k<10;k++){ const u=U0+DU*k+bu, V=v+bw; let sum=0,n=0; for(let i=-3;i<=3;i++) for(let j=-4;j<=4;j++){ const a=i/3.6,z=j/4.6; if(a*a+z*z>1) continue; const [x,y]=at(u+.0195*a,V+dv*.27*z); sum+=px(x,y); n++; }
         const [x,y]=at(u,V); let P=0; for(const q of [-.5,.5]) { const [X,Y]=at(u+DU*q,V); P=Math.max(P,px(X,Y),px(X+1,Y),px(X,Y+1),px(X-1,Y)); } s.push(1-(sum/n)/Math.max(40,P)); cc.push([x,y]); }
       rows.push({s, c:cc}); }
-    return {rows, good, up:up/25};
+    return {rows, good, up:up/NR};
   };
-  let best = null;
+  // 農大二高のシート:同じ高さの表が4つ(1〜100)、または3つ+左に小さい表が2つ(数学)
+  const nodai = ()=>{
+    let hit = null, two = 0; const seen = [];
+    const both = (c,G)=>{ const f=[c[2],c[3],c[0],c[1]], a=read(c,G), b=read(f,G); return a.up>=b.up ? Object.assign(a,{c}) : Object.assign(b,{c:f}); };
+    const S = T.map(t=>both(t.c,NOU)).filter(a=>a.good>=18 && a.up>.5);
+    for(const a of S){ const ux=[a.c[1][0]-a.c[0][0],a.c[1][1]-a.c[0][1]], W=Math.hypot(...ux), n=[ux[0]/W,ux[1]/W];
+      const rel = p=>{ const d=[p[0]-a.c[0][0],p[1]-a.c[0][1]]; return [(d[0]*n[0]+d[1]*n[1])/W, (-d[0]*n[1]+d[1]*n[0])/W]; };
+      const P = S.map(b=>({b, r:rel(b.c[0]), e:rel(b.c[1])})).filter(q=>q.r[0]>-4&&q.r[0]<4.2&&Math.abs(q.r[1])<.6&&q.e[0]-q.r[0]>.7&&q.e[0]-q.r[0]<1.4).sort((p,q)=>p.r[0]-q.r[0]);
+      if(!P.length || P[0].b!==a) continue;
+      if(P.some((q,i)=>i && (q.r[0]-P[i-1].r[0]<.95 || q.r[0]-P[i-1].r[0]>1.35))) continue;
+      const up = P.reduce((s,q)=>s+q.b.up,0)/P.length;
+      if(P.length===4){ two++; if(!hit||up>hit.up) hit = {up, rows:P.flatMap(q=>q.b.rows)}; }
+      else if(P.length===3){   // 左のとなりに、第1問(8行)と第2問(15行)
+        const len = D(a.c[0],a.c[3])/W, L = SM.concat(C).map(e=>{ const c=e.c.map(pt); // 表の左上が先頭に来るように回す
+            let k=0,m=1e9; c.forEach((p,i)=>{ const r=rel(p); if(r[0]+r[1]<m){ m=r[0]+r[1]; k=i; } }); const q=[0,1,2,3].map(i=>c[(k+i)%4]), R=q.map(rel); return {c:q, x:R[0][0], y:R[0][1], w:R[1][0]-R[0][0], h:R[3][1]-R[0][1]}; }).filter(z=>z.x>-1.4&&z.x<-.9&&z.w>.8&&z.w<1.25);
+        const A = L.filter(z=>Math.abs(z.h/len-.34)<.05 && Math.abs(z.y)<.3)[0], Z = L.filter(z=>Math.abs(z.h/len-.625)<.07 && Math.abs(z.y/len-.38)<.1)[0];
+        if(A&&Z){ const r1=read(A.c,NOU1), r2=read(Z.c,NOU2); if(r1.good>=6&&r2.good>=11&&r1.up>.5&&r2.up>.5){ two++; if(!hit||up>hit.up) hit = {up, rows:[...r1.rows, ...r2.rows, ...P.flatMap(q=>q.b.rows)]}; } } } }
+    return hit && {ok:true, rows:hit.rows, up:hit.up, two:two>1}; };
+  const nd = nodai(); let best = null;
   for(const pass of [0,1]){ if(pass){ if(K<.89||K>.95) break; byLines(); }
   T.sort((a,b)=>b.l-a.l);
   for(let i=0;i<T.length;i++){ const G = T.filter(t=>t.l>T[i].l*.8 && t.l<=T[i].l && t.s>T[i].s*.75 && t.s<T[i].s*1.35); if(G.length<3) continue;
@@ -126,6 +148,7 @@ function omrTry(g, w, h, K){
       if(P.length===3 && P[1].x>.95 && P[2].x>1.95){ best = P.map(q=>q.b); break; } }
     if(best) break; }
   if(best) break; }
+  if(nd) return nd;   // 表の数とならび方で決まるので、3列のシートより先
   if(!best) return {ok:false, n:T.length};
   return {ok:true, rows: best.flatMap(b=>b.rows)};
 }
